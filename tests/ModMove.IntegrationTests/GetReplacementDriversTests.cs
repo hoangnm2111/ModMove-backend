@@ -96,6 +96,10 @@ public class GetReplacementDriversTests
         Assert.Equal(3L, result[0].DriverProfileId);
         Assert.Equal(2L, result[1].DriverProfileId);
         Assert.True(result[0].DistanceKm < result[1].DistanceKm);
+        Assert.Contains("dp.last_latitude BETWEEN @MinLat AND @MaxLat", sql.LastSql);
+        Assert.Contains("dp.last_longitude BETWEEN @MinLon AND @MaxLon", sql.LastSql);
+        Assert.Contains("COALESCE(dw.deposit_balance, 0) >= @MinDeposit", sql.LastSql);
+        Assert.Equal(250_000m, sql.LastParameters["MinDeposit"]);
     }
 
     [Fact]
