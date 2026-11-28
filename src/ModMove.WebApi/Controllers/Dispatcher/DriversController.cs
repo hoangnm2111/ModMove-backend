@@ -10,6 +10,7 @@ public sealed class DriversController : ApiControllerBase
     /// within the last 5 minutes (both idle and on an active order). Live updates stream via SignalR <c>LocationUpdated</c>.
     /// </summary>
     [HttpGet("online")]
+    [ProducesResponseType(typeof(IReadOnlyList<OnlineDriverMapItemResponse>), StatusCodes.Status200OK)]
     public Task<IReadOnlyList<OnlineDriverMapItemResponse>> ListOnline(CancellationToken cancellationToken) =>
         Sender.Send(new ListOnlineDriversQuery(), cancellationToken);
 }

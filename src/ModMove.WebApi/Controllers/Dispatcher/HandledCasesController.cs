@@ -12,6 +12,7 @@ public sealed class HandledCasesController : ApiControllerBase
     /// (<c>type</c> = <c>Incident</c> | <c>Complaint</c> | <c>IncidentRefund</c> | <c>Refund</c>, or omitted for all).
     /// </summary>
     [HttpGet]
+    [ProducesResponseType(typeof(PagedResult<HandledCaseItemResponse>), StatusCodes.Status200OK)]
     public Task<PagedResult<HandledCaseItemResponse>> List(
         [FromQuery] ListHandledCasesQuery query, CancellationToken cancellationToken) =>
         Sender.Send(query, cancellationToken);
