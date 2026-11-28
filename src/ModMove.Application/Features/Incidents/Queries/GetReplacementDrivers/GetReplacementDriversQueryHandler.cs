@@ -59,12 +59,14 @@ internal sealed class GetReplacementDriversQueryHandler(
         WHERE u.account_status = 'Active'
           AND dp.approval_status = 'Approved'
           AND dp.online_status = 'Online'
-          AND dp.last_latitude IS NOT NULL
-          AND dp.last_longitude IS NOT NULL
+          AND dp.last_latitude BETWEEN @MinLat AND @MaxLat
+          AND dp.last_longitude BETWEEN @MinLon AND @MaxLon
           AND dp.last_location_at > @FreshSince
           AND (@CurrentDriverProfileId IS NULL OR dp.id <> @CurrentDriverProfileId)
           AND v.vehicle_status = 'Active'
           AND v.vehicle_type_id = @VehicleTypeId
+          AND dw.wallet_status = 'Active'
+          AND COALESCE(dw.deposit_balance, 0) >= @MinDeposit
           AND NOT EXISTS (
               SELECT 1
               FROM shipping_orders ao
@@ -93,17 +95,29 @@ internal sealed class GetReplacementDriversQueryHandler(
             requiredCommission = ShippingOrder.CommissionFor(commissionRate, ctx.TotalFee);
         }
 
-        var freshSince = (clock.GetUtcNow() - BusinessRules.GpsDisconnectAfter).UtcDateTime;
-        var candidates = await conn.QueryAsync<CandidateDriverRow>(
-            new CommandDefinition(
-                CandidateDriversSql,
-                new { FreshSince = freshSince, ctx.CurrentDriverProfileId, ctx.VehicleTypeId },
-                cancellationToken: cancellationToken));
-
         // Same point as ReassignIncidentDriver: a customer's or a Dispatcher's incident is measured from the current driver's last GPS (7.2).
         var (refLat, refLon) = ctx.ReporterRole is "Customer" or "Dispatcher"
             ? IncidentHandlingRules.ReferencePoint(ctx.DriverLatitude, ctx.DriverLongitude, ctx.PickupLatitude, ctx.PickupLongitude)
             : IncidentHandlingRules.ReferencePoint(ctx.IncidentLatitude, ctx.IncidentLongitude, ctx.PickupLatitude, ctx.PickupLongitude);
+
+        var (minLat, maxLat, minLon, maxLon) = GeoDistance.BoundingBox(refLat, refLon, radiusKm);
+        var minDeposit = isCash ? Math.Max(requiredDeposit, requiredCommission) : requiredDeposit;
+        var freshSince = (clock.GetUtcNow() - BusinessRules.GpsDisconnectAfter).UtcDateTime;
+        var candidates = await conn.QueryAsync<CandidateDriverRow>(
+            new CommandDefinition(
+                CandidateDriversSql,
+                new
+                {
+                    FreshSince = freshSince,
+                    ctx.CurrentDriverProfileId,
+                    ctx.VehicleTypeId,
+                    MinLat = minLat,
+                    MaxLat = maxLat,
+                    MinLon = minLon,
+                    MaxLon = maxLon,
+                    MinDeposit = minDeposit,
+                },
+                cancellationToken: cancellationToken));
 
         var results = new List<(double RawDistanceKm, ReplacementDriverResponse Dto)>();
         foreach (var c in candidates)

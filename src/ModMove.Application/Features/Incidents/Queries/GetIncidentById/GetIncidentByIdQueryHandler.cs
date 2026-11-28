@@ -67,6 +67,11 @@ internal sealed class GetIncidentByIdQueryHandler(ISqlConnectionFactory connecti
         LIMIT 1
         """;
 
+    private const string DetailBatchSql = $"""
+        {HistorySql};
+        {RefundSql};
+        """;
+
     public async Task<IncidentDetailResponse> Handle(GetIncidentByIdQuery request, CancellationToken cancellationToken)
     {
         using var connection = connectionFactory.CreateConnection();
@@ -75,11 +80,10 @@ internal sealed class GetIncidentByIdQueryHandler(ISqlConnectionFactory connecti
             new CommandDefinition(IncidentSql, new { request.Id }, cancellationToken: cancellationToken))
             ?? throw new NotFoundException("InTransitIncident", request.Id);
 
-        var historyRows = await connection.QueryAsync<HistoryRow>(
-            new CommandDefinition(HistorySql, new { row.OrderId }, cancellationToken: cancellationToken));
-
-        var refundRow = await connection.QueryFirstOrDefaultAsync<RefundRow>(
-            new CommandDefinition(RefundSql, new { IncidentId = row.Id }, cancellationToken: cancellationToken));
+        using var grid = await connection.QueryMultipleAsync(
+            new CommandDefinition(DetailBatchSql, new { row.OrderId, IncidentId = row.Id }, cancellationToken: cancellationToken));
+        var historyRows = (await grid.ReadAsync<HistoryRow>()).ToList();
+        var refundRow = await grid.ReadFirstOrDefaultAsync<RefundRow>();
 
         var cargo = row.CargoType is not null
             ? new IncidentCargoDetails(

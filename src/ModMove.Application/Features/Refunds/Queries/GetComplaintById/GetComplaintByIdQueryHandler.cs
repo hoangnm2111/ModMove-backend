@@ -26,7 +26,7 @@ internal sealed class GetComplaintByIdQueryHandler(ISqlConnectionFactory connect
                o.total_fee AS TotalFee, o.delivered_at AS DeliveredAt, o.completed_at AS CompletedAt,
                c.cargo_type AS CargoType, m_cargo.name AS CargoTypeName, c.quantity AS CargoQuantity, c.weight_kg AS CargoWeightKg,
                c.length_cm AS CargoLengthCm, c.width_cm AS CargoWidthCm, c.height_cm AS CargoHeightCm,
-                c.special_notes AS CargoSpecialNotes, c.photo_urls AS CargoPhotoUrlsJson,
+               c.special_notes AS CargoSpecialNotes, c.photo_urls AS CargoPhotoUrlsJson,
                cust.id AS CustomerId, cust.full_name AS CustomerName, cust.phone_number AS CustomerPhone,
                dp.id AS DriverProfileId, drv_user.id AS DriverUserId, drv_user.full_name AS DriverFullName, drv_user.phone_number AS DriverPhone,
                v.license_plate AS LicensePlate, vt.name AS VehicleTypeName,
@@ -68,6 +68,11 @@ internal sealed class GetComplaintByIdQueryHandler(ISqlConnectionFactory connect
         ORDER BY i.id ASC
         """;
 
+    private const string DetailBatchSql = $"""
+        {HistorySql};
+        {IncidentsSql};
+        """;
+
     public async Task<ComplaintDetailResponse> Handle(GetComplaintByIdQuery request, CancellationToken cancellationToken)
     {
         using var connection = connectionFactory.CreateConnection();
@@ -76,11 +81,10 @@ internal sealed class GetComplaintByIdQueryHandler(ISqlConnectionFactory connect
             new CommandDefinition(ComplaintSql, new { request.Id }, cancellationToken: cancellationToken))
             ?? throw new NotFoundException("Refund", request.Id);
 
-        var historyRows = await connection.QueryAsync<HistoryRow>(
-            new CommandDefinition(HistorySql, new { row.OrderId }, cancellationToken: cancellationToken));
-
-        var incidentRows = await connection.QueryAsync<IncidentRow>(
-            new CommandDefinition(IncidentsSql, new { row.OrderId }, cancellationToken: cancellationToken));
+        using var grid = await connection.QueryMultipleAsync(
+            new CommandDefinition(DetailBatchSql, new { row.OrderId }, cancellationToken: cancellationToken));
+        var historyRows = (await grid.ReadAsync<HistoryRow>()).ToList();
+        var incidentRows = (await grid.ReadAsync<IncidentRow>()).ToList();
 
         var stage = row.RefundStatus != nameof(RefundStatus.Requested)
             ? ComplaintStage.Closed
