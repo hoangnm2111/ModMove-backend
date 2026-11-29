@@ -5,6 +5,9 @@ using ModMove.Application.Features.Incidents.Queries.GetDriverIncidents;
 using ModMove.Application.Features.Matching.Queries.GetNearbyOrderDetail;
 using ModMove.Application.Features.Orders.Queries.GetMyOrders;
 using ModMove.Application.Features.Ratings.Queries.GetDriverRatings;
+using ModMove.Application.Features.Refunds.Commands.ReplyToDriverInfoRequest;
+using ModMove.Application.Features.Refunds.Queries.GetDriverInfoRequestDetail;
+using ModMove.Application.Features.Refunds.Queries.GetDriverInfoRequests;
 using ModMove.Application.Features.Trips.Commands.ConfirmPickup;
 using ModMove.Application.Features.Trips.Commands.DeliverTrip;
 using ModMove.Application.Features.Trips.Commands.NotifyArrivalAtDropoff;
@@ -147,6 +150,38 @@ public class DriverValidatorTests
         var ratingsValidator = new GetDriverRatingsQueryValidator();
         ratingsValidator.TestValidate(new GetDriverRatingsQuery(1, 20, Stars: 5)).ShouldNotHaveAnyValidationErrors();
         ratingsValidator.TestValidate(new GetDriverRatingsQuery(1, 20, Stars: 6)).ShouldHaveValidationErrorFor(x => x.Stars);
+    }
+
+    [Fact]
+    public void Driver_refund_info_request_validators_enforce_reply_photos_and_paging_GB43()
+    {
+        var replyValidator = new ReplyToDriverInfoRequestCommandValidator(new StubStorage());
+        replyValidator.TestValidate(new ReplyToDriverInfoRequestCommand(1, "Hàng nguyên vẹn lúc bàn giao", [OwnedUrl1, OwnedUrl2]))
+            .ShouldNotHaveAnyValidationErrors();
+        replyValidator.TestValidate(new ReplyToDriverInfoRequestCommand(0, "Trả lời", null))
+            .ShouldHaveValidationErrorFor(x => x.RefundId);
+        replyValidator.TestValidate(new ReplyToDriverInfoRequestCommand(1, "   ", null))
+            .ShouldHaveValidationErrorFor(x => x.Reply);
+        replyValidator.TestValidate(new ReplyToDriverInfoRequestCommand(1, new string('r', 1001), null))
+            .ShouldHaveValidationErrorFor(x => x.Reply);
+        replyValidator.TestValidate(new ReplyToDriverInfoRequestCommand(
+                1, "Quá 5 ảnh", [OwnedUrl1, OwnedUrl2, OwnedUrl1, OwnedUrl2, OwnedUrl1, OwnedUrl2]))
+            .ShouldHaveValidationErrorFor(x => x.PhotoUrls);
+
+        var foreignPhoto = replyValidator.TestValidate(
+            new ReplyToDriverInfoRequestCommand(1, "Ảnh ngoài hệ thống", ["https://evil.example.com/photo.jpg"]));
+        foreignPhoto.ShouldHaveValidationErrorFor(x => x.PhotoUrls)
+            .WithErrorMessage("Upload the photos through POST api/driver/uploads first.");
+
+        var listValidator = new GetDriverInfoRequestsQueryValidator();
+        listValidator.TestValidate(new GetDriverInfoRequestsQuery(1, 20)).ShouldNotHaveAnyValidationErrors();
+        listValidator.TestValidate(new GetDriverInfoRequestsQuery(0, 20)).ShouldHaveValidationErrorFor(x => x.Page);
+        listValidator.TestValidate(new GetDriverInfoRequestsQuery(1, 0)).ShouldHaveValidationErrorFor(x => x.PageSize);
+        listValidator.TestValidate(new GetDriverInfoRequestsQuery(1, 101)).ShouldHaveValidationErrorFor(x => x.PageSize);
+
+        var detailValidator = new GetDriverInfoRequestDetailQueryValidator();
+        detailValidator.TestValidate(new GetDriverInfoRequestDetailQuery(5)).ShouldNotHaveAnyValidationErrors();
+        detailValidator.TestValidate(new GetDriverInfoRequestDetailQuery(0)).ShouldHaveValidationErrorFor(x => x.RefundId);
     }
 }
 

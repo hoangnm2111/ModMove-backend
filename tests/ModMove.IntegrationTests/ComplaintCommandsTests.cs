@@ -1,5 +1,6 @@
 using ModMove.Application.Common.Exceptions;
 using ModMove.Application.Features.Refunds.Commands.ProposeComplaintResolution;
+using ModMove.Application.Features.Refunds.Commands.RequestComplaintDriverInfo;
 using ModMove.Application.Features.Refunds.Commands.RequestComplaintInfo;
 using ModMove.Domain.Entities;
 using ModMove.Domain.Enums;
@@ -119,5 +120,52 @@ public class ComplaintCommandsTests
 
         await Assert.ThrowsAsync<ValidationException>(
             () => s.App.Sender.Send(new ProposeComplaintResolutionCommand(1L, 100.5m, "Lý do")));
+    }
+
+    [Fact]
+    public async Task Request_driver_info_records_target_and_note_and_notifies_only_the_driver_GB43()
+    {
+        var s = new DispatcherSetup();
+        s.Driver.SetFcmToken("fcm-drv-1");
+        var order = s.Delivered();
+        var refund = s.Complaint(order);
+
+        await s.App.Sender.Send(new RequestComplaintDriverInfoCommand(refund.Id, "  Vui lòng giải trình vết xước góc bàn  "));
+
+        Assert.Equal(s.Driver.Id, refund.DriverInfoTargetId);
+        Assert.Equal("Vui lòng giải trình vết xước góc bàn", refund.DriverInfoRequestNote);
+        Assert.Equal(1, s.App.UnitOfWork.Saves);
+
+        var driverNotice = Assert.Single(s.SentTo(s.Driver));
+        Assert.Equal("REFUND_INFO_REQUESTED", driverNotice.Type);
+        Assert.Contains("Vui lòng giải trình vết xước góc bàn", driverNotice.Body);
+        Assert.Equal(order.Id.ToString(), driverNotice.Data!["orderId"]);
+        Assert.Equal(refund.Id.ToString(), driverNotice.Data["refundId"]);
+        Assert.Single(s.App.Push.Sent);
+        Assert.Empty(s.SentTo(s.Customer));
+    }
+
+    [Fact]
+    public async Task Request_driver_info_fails_when_order_has_no_assigned_driver_or_not_complaint()
+    {
+        var s = new DispatcherSetup();
+        var unassignedOrder = ShippingOrder.Create(
+            "MM20261020099", s.Customer.Id, 1, null,
+            "A", 21.0m, 105.8m, "B", 21.1m, 105.9m, "Bình", "0912345678",
+            12m, 30, false, 200_000, 0, 0, PaymentMethod.PayOS, null,
+            CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, ["a.jpg"], null), DispatcherSetup.Now);
+        s.App.Orders.Add(unassignedOrder);
+        var complaintWithoutDriver = Refund.Request(unassignedOrder.Id, null, RefundSourceType.Complaint, "Khiếu nại", null, 50_000m);
+        s.App.Refunds.Add(complaintWithoutDriver);
+
+        var noDriverEx = await Assert.ThrowsAsync<DomainException>(
+            () => s.App.Sender.Send(new RequestComplaintDriverInfoCommand(complaintWithoutDriver.Id, "Câu hỏi")));
+        Assert.Null(noDriverEx.Code); // mapped to 422 BUSINESS_RULE by ExceptionHandlingMiddleware
+        Assert.Contains("no assigned driver", noDriverEx.Message);
+
+        var cancellation = Refund.Request(unassignedOrder.Id, null, RefundSourceType.Cancellation, "Hủy", null, 200_000m);
+        s.App.Refunds.Add(cancellation);
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => s.App.Sender.Send(new RequestComplaintDriverInfoCommand(cancellation.Id, "Câu hỏi")));
     }
 }

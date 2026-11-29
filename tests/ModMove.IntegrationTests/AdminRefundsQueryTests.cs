@@ -24,6 +24,9 @@ public class AdminRefundsQueryTests
         public string? PayoutFailureReason { get; set; }
         public DateTime? PayoutInfoUpdatedAt { get; set; }
         public string? EvidenceUrlsJson { get; set; }
+        public string? DriverInfoRequestNote { get; set; }
+        public string? DriverReply { get; set; }
+        public string? DriverEvidenceUrlsJson { get; set; }
         public List<(string Sql, IReadOnlyDictionary<string, object?> Parameters)> Executed { get; } = [];
 
         public Db()
@@ -95,6 +98,9 @@ public class AdminRefundsQueryTests
             ("DecisionNote", typeof(string), null),
             ("InfoRequestNote", typeof(string), null),
             ("CustomerReply", typeof(string), null),
+            ("DriverInfoRequestNote", typeof(string), DriverInfoRequestNote),
+            ("DriverReply", typeof(string), DriverReply),
+            ("DriverEvidenceUrlsJson", typeof(string), DriverEvidenceUrlsJson),
             ("BankReferenceCode", typeof(string), null),
             ("DecidedAt", typeof(DateTime), new DateTime(2026, 10, 20, 10, 0, 0)),
             ("ProcessedAt", typeof(DateTime), null),
@@ -152,11 +158,20 @@ public class AdminRefundsQueryTests
     [Fact]
     public async Task GetAdminRefundDetail_signs_private_photos_DEF011()
     {
-        var db = new Db { EvidenceUrlsJson = FakeFileStorage.MixedPhotosJson };
+        var db = new Db
+        {
+            EvidenceUrlsJson = FakeFileStorage.MixedPhotosJson,
+            DriverInfoRequestNote = "Hỏi tài xế",
+            DriverReply = "Tài xế trả lời",
+            DriverEvidenceUrlsJson = FakeFileStorage.MixedPhotosJson,
+        };
 
         var detail = await db.Sender().Send(new GetAdminRefundDetailQuery(4));
 
         Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.EvidenceUrls);
+        Assert.Equal("Hỏi tài xế", detail.DriverInfoRequestNote);
+        Assert.Equal("Tài xế trả lời", detail.DriverReply);
+        Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.DriverEvidenceUrls!);
     }
 
     [Fact]

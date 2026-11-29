@@ -10,6 +10,7 @@ using ModMove.Application.Features.Incidents.Queries.GetIncidentById;
 using ModMove.Application.Features.Incidents.Queries.GetReplacementDrivers;
 using ModMove.Application.Features.Incidents.Queries.ListIncidents;
 using ModMove.Application.Features.Refunds.Commands.ProposeIncidentRefundResolution;
+using ModMove.Application.Features.Refunds.Commands.RequestIncidentRefundDriverInfo;
 using ModMove.Application.Features.Refunds.Commands.RequestIncidentRefundInfo;
 
 namespace ModMove.WebApi.Controllers.Dispatcher;
@@ -128,6 +129,19 @@ public sealed class IncidentsController : ApiControllerBase
     public async Task<IActionResult> RequestRefundInfo(long id, IncidentRefundInfoBody body, CancellationToken cancellationToken)
     {
         await Sender.Send(new RequestIncidentRefundInfoCommand(id, body.Note), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// UC-DIS-14 (GB-43): ask the driver for explanation or counter-evidence on the refund requested because of this incident.
+    /// </summary>
+    [HttpPost("{id:long}/refund/request-driver-info")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> RequestRefundDriverInfo(long id, IncidentRefundInfoBody body, CancellationToken cancellationToken)
+    {
+        await Sender.Send(new RequestIncidentRefundDriverInfoCommand(id, body.Note), cancellationToken);
         return NoContent();
     }
 

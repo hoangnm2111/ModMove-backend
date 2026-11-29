@@ -87,6 +87,7 @@ namespace ModMove.IntegrationTests
         [InlineData(typeof(WebApi.Controllers.Driver.WalletController), "api/driver/[controller]")]
         [InlineData(typeof(WebApi.Controllers.Driver.TripsController), "api/driver/[controller]")]
         [InlineData(typeof(WebApi.Controllers.Driver.IncidentsController), "api/driver/[controller]")]
+        [InlineData(typeof(WebApi.Controllers.Driver.RefundsController), "api/driver/[controller]")]
         [InlineData(typeof(WebApi.Controllers.Driver.RatingsController), "api/driver/[controller]")]
         [InlineData(typeof(WebApi.Controllers.Driver.UploadsController), "api/driver/[controller]")]
         [InlineData(typeof(WebApi.Controllers.Dispatcher.FakeIncidentsController), "api/dispatcher/[controller]")]
@@ -107,6 +108,7 @@ namespace ModMove.IntegrationTests
         [InlineData(typeof(WebApi.Controllers.Driver.WalletController), "Driver")]
         [InlineData(typeof(WebApi.Controllers.Driver.TripsController), "Driver")]
         [InlineData(typeof(WebApi.Controllers.Driver.IncidentsController), "Driver")]
+        [InlineData(typeof(WebApi.Controllers.Driver.RefundsController), "Driver")]
         [InlineData(typeof(WebApi.Controllers.Driver.RatingsController), "Driver")]
         [InlineData(typeof(WebApi.Controllers.Driver.UploadsController), "Driver")]
         [InlineData(typeof(WebApi.Controllers.Driver.AccountController), "Driver")] // Q12: only a driver deletes a driver account here

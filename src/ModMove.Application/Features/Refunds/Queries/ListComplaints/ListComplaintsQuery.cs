@@ -27,4 +27,6 @@ public sealed record ComplaintListItemResponse(
     DateTimeOffset? DeliveredAt,
     DateTimeOffset CreatedAt,
     string? ReasonCode = null,
-    string? ReasonCodeName = null);
+    string? ReasonCodeName = null,
+    bool WaitingForCustomerReply = false,
+    bool WaitingForDriverReply = false);

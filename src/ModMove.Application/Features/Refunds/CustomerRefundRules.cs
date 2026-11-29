@@ -26,6 +26,13 @@ internal static class CustomerRefundRules
             .Must(urls => urls is null || urls.All(u => !string.IsNullOrWhiteSpace(u) && storage.IsOwnedUrl(u)))
             .WithMessage("Upload the photos through POST api/customer/uploads first.");
 
+    /// <summary>GB-43: at most 5 driver counter-evidence photos, each an https URL of the team's Cloudinary (GB-06).</summary>
+    public static void ValidDriverEvidence<T>(this IRuleBuilder<T, IReadOnlyList<string>?> rule, IFileStorage storage) =>
+        rule.Must(urls => urls is null || urls.Count <= BusinessRules.MaxRefundEvidencePhotos)
+            .WithMessage($"At most {BusinessRules.MaxRefundEvidencePhotos} photos.")
+            .Must(urls => urls is null || urls.All(u => !string.IsNullOrWhiteSpace(u) && storage.IsOwnedUrl(u)))
+            .WithMessage("Upload the photos through POST api/driver/uploads first.");
+
     /// <summary>refunds.payout_bank_code is VARCHAR(20).</summary>
     public const int MaxBankCodeLength = 20;
 

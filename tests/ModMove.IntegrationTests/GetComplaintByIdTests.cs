@@ -135,7 +135,7 @@ public class GetComplaintByIdTests
         var sql = new FakeSql
         {
             CustomQuery = (text, _) => text.Contains("FROM refunds")
-                ? FakeSql.Row(("Id", 1L), ("EvidenceUrlsJson", json), ("CargoType", "FURNITURE"), ("CargoPhotoUrlsJson", json),
+                ? FakeSql.Row(("Id", 1L), ("EvidenceUrlsJson", json), ("DriverEvidenceUrlsJson", json), ("CargoType", "FURNITURE"), ("CargoPhotoUrlsJson", json),
                     ("ProofStatus", "Verified"), ("PickupPhotoUrlsJson", json), ("DeliveryPhotoUrl", FakeFileStorage.PrivatePhoto))
                 : new DataTable(),
         };
@@ -143,6 +143,7 @@ public class GetComplaintByIdTests
         var detail = await SenderWith(sql).Send(new GetComplaintByIdQuery(1));
 
         Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.EvidenceUrls);
+        Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.DriverEvidenceUrls!);
         Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.Order.Cargo!.PhotoUrls);
         Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.VerificationEvidence!.PickupPhotoUrls);
         Assert.Equal(FakeFileStorage.SignedPhoto, detail.VerificationEvidence.DeliveryPhotoUrl);
@@ -216,5 +217,32 @@ public class GetComplaintByIdTests
         // Status histories
         Assert.Single(res.StatusHistories);
         Assert.Equal("Pending", res.StatusHistories[0].ToStatus);
+    }
+
+    [Fact]
+    public async Task Computes_stage_and_waiting_flags_from_driver_info_request_and_reply_GB43()
+    {
+        var waitingSql = new FakeSql
+        {
+            CustomQuery = (text, _) => text.Contains("FROM refunds")
+                ? FakeSql.Row(("Id", 1L), ("RefundStatus", "Requested"), ("DriverInfoRequestNote", "Xin ảnh lúc giao"))
+                : new DataTable(),
+        };
+        var waiting = await SenderWith(waitingSql).Send(new GetComplaintByIdQuery(1));
+        Assert.Equal("WaitingForCustomer", waiting.Stage);
+        Assert.False(waiting.WaitingForCustomerReply);
+        Assert.True(waiting.WaitingForDriverReply);
+        Assert.Equal("Xin ảnh lúc giao", waiting.DriverInfoRequestNote);
+
+        var repliedSql = new FakeSql
+        {
+            CustomQuery = (text, _) => text.Contains("FROM refunds")
+                ? FakeSql.Row(("Id", 1L), ("RefundStatus", "Requested"), ("DriverInfoRequestNote", "Xin ảnh lúc giao"), ("DriverReply", "Hàng nguyên vẹn"))
+                : new DataTable(),
+        };
+        var replied = await SenderWith(repliedSql).Send(new GetComplaintByIdQuery(1));
+        Assert.Equal("CustomerReplied", replied.Stage);
+        Assert.False(replied.WaitingForDriverReply);
+        Assert.Equal("Hàng nguyên vẹn", replied.DriverReply);
     }
 }

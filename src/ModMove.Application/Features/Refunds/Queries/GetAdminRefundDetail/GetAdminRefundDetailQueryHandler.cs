@@ -20,6 +20,8 @@ internal sealed class GetAdminRefundDetailQueryHandler(ISqlConnectionFactory con
                r.proposal_reason AS ProposalReason, r.proposed_by AS ProposedById, proposer.full_name AS ProposedByName,
                r.approved_by AS ApprovedById, approver.full_name AS ApprovedByName,
                r.decision_note AS DecisionNote, r.info_request_note AS InfoRequestNote, r.customer_reply AS CustomerReply,
+               r.driver_info_request_note AS DriverInfoRequestNote, r.driver_reply AS DriverReply,
+               r.driver_evidence_urls AS DriverEvidenceUrlsJson,
                r.bank_reference_code AS BankReferenceCode,
                r.decided_at AS DecidedAt, r.processed_at AS ProcessedAt, r.created_at AS CreatedAt,
                r.payout_bank_code AS PayoutBankCode, r.payout_bank_name AS PayoutBankName,
@@ -66,7 +68,9 @@ internal sealed class GetAdminRefundDetailQueryHandler(ISqlConnectionFactory con
             SqlHelpers.ToUtc(row.DecidedAt), SqlHelpers.ToUtc(row.ProcessedAt), SqlHelpers.ToUtc(row.CreatedAt),
             row.CustomerId, row.CustomerName, row.CustomerPhone, row.CustomerEmail,
             row.DriverProfileId, row.DriverName, row.DriverPhone, row.LicensePlate,
-            payoutAccount, row.PayoutAccountNumber is not null, row.PayoutFailureReason);
+            payoutAccount, row.PayoutAccountNumber is not null, row.PayoutFailureReason,
+            row.DriverInfoRequestNote, row.DriverReply,
+            SqlHelpers.ParseJsonList(row.DriverEvidenceUrlsJson).Select(storage.CreateViewUrl).ToList());
     }
 
     private sealed class Row
@@ -94,6 +98,9 @@ internal sealed class GetAdminRefundDetailQueryHandler(ISqlConnectionFactory con
         public string? DecisionNote { get; init; }
         public string? InfoRequestNote { get; init; }
         public string? CustomerReply { get; init; }
+        public string? DriverInfoRequestNote { get; init; }
+        public string? DriverReply { get; init; }
+        public string? DriverEvidenceUrlsJson { get; init; }
         public string? BankReferenceCode { get; init; }
         public DateTime? DecidedAt { get; init; }
         public DateTime? ProcessedAt { get; init; }

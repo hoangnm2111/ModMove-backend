@@ -36,7 +36,12 @@ public sealed record ComplaintDetailResponse(
     IReadOnlyList<ComplaintIncidentSummary> Incidents,
     IReadOnlyList<ComplaintOrderStatusHistoryItem> StatusHistories,
     string? ReasonCode = null,
-    string? ReasonCodeName = null);
+    string? ReasonCodeName = null,
+    string? DriverInfoRequestNote = null,
+    string? DriverReply = null,
+    IReadOnlyList<string>? DriverEvidenceUrls = null,
+    bool WaitingForCustomerReply = false,
+    bool WaitingForDriverReply = false);
 
 public sealed record ComplaintOrderDetails(
     long Id,

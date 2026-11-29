@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using ModMove.Application.Common.Models;
 using ModMove.Application.Features.Refunds.Commands.ProposeComplaintResolution;
+using ModMove.Application.Features.Refunds.Commands.RequestComplaintDriverInfo;
 using ModMove.Application.Features.Refunds.Commands.RequestComplaintInfo;
 using ModMove.Application.Features.Refunds.Queries.GetComplaintById;
 using ModMove.Application.Features.Refunds.Queries.ListComplaints;
@@ -39,6 +40,19 @@ public sealed class ComplaintsController : ApiControllerBase
     public async Task<IActionResult> RequestInfo(long id, RequestComplaintInfoBody body, CancellationToken cancellationToken)
     {
         await Sender.Send(new RequestComplaintInfoCommand(id, body.Note), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// UC-DIS-14 (GB-43): request additional explanation or counter-evidence from the driver regarding the complaint.
+    /// </summary>
+    [HttpPost("{id:long}/request-driver-info")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> RequestDriverInfo(long id, RequestComplaintInfoBody body, CancellationToken cancellationToken)
+    {
+        await Sender.Send(new RequestComplaintDriverInfoCommand(id, body.Note), cancellationToken);
         return NoContent();
     }
 
