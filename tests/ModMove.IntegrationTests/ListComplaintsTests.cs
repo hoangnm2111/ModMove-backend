@@ -111,6 +111,26 @@ public class ListComplaintsTests
         Assert.Equal(DBNull.Value, sql.LastParameters["Stage"]);
         Assert.Equal(DBNull.Value, sql.LastParameters["SearchPattern"]);
         Assert.Contains("r.source_type = 'Complaint'", sql.LastSql);
+        Assert.Contains("r.driver_info_request_note", sql.LastSql);
+        Assert.Contains("WaitingForDriverReply", sql.LastSql);
+    }
+
+    [Fact]
+    public async Task Maps_waiting_flags_for_customer_and_driver_replies_GB43()
+    {
+        var table = NewTable();
+        table.Columns.Add("WaitingForCustomerReply", typeof(bool));
+        table.Columns.Add("WaitingForDriverReply", typeof(bool));
+        table.Rows.Add(
+            1L, 10L, "MMDEMO006", "Khách hàng Demo", "DAMAGED_CARGO", "Hàng bị hư hỏng", "Hàng trầy", 240000m, DBNull.Value,
+            "WaitingForCustomer", "Requested", Delivered, Created, 1, false, true);
+        var sql = new FakeSql { Result = table };
+
+        var page = await SenderWith(sql).Send(new ListComplaintsQuery(null, null, 1, 10));
+
+        var item = Assert.Single(page.Items);
+        Assert.False(item.WaitingForCustomerReply);
+        Assert.True(item.WaitingForDriverReply);
     }
 
     [Theory]

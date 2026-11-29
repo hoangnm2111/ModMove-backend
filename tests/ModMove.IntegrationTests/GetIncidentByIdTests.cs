@@ -126,7 +126,9 @@ public class GetIncidentByIdTests
                 text.Contains("FROM in_transit_incidents")
                     ? FakeSql.Row(("Id", 1L), ("PhotoUrlsJson", json), ("CargoType", "FURNITURE"), ("CargoPhotoUrlsJson", json),
                         ("ProofStatus", "Verified"), ("PickupPhotoUrlsJson", json), ("DeliveryPhotoUrl", FakeFileStorage.PrivatePhoto))
-                : text.Contains("FROM refunds") ? FakeSql.Row(("Id", 2L), ("EvidenceUrlsJson", json))
+                : text.Contains("FROM refunds")
+                    ? FakeSql.Row(("Id", 2L), ("EvidenceUrlsJson", json), ("DriverInfoRequestNote", "Câu hỏi tài xế"),
+                        ("DriverReply", "Giải trình"), ("DriverEvidenceUrlsJson", json))
                 : new DataTable(),
         };
 
@@ -137,6 +139,9 @@ public class GetIncidentByIdTests
         Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.Proof!.PickupPhotoUrls);
         Assert.Equal(FakeFileStorage.SignedPhoto, detail.Proof.DeliveryPhotoUrl);
         Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.Refund!.EvidenceUrls);
+        Assert.Equal("Câu hỏi tài xế", detail.Refund.DriverInfoRequestNote);
+        Assert.Equal("Giải trình", detail.Refund.DriverReply);
+        Assert.Equal(FakeFileStorage.MixedPhotosViewed, detail.Refund.DriverEvidenceUrls!);
     }
 
     [Fact]

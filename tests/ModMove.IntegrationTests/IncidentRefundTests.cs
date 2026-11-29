@@ -1,5 +1,6 @@
 using ModMove.Application.Common.Exceptions;
 using ModMove.Application.Features.Refunds.Commands.ProposeIncidentRefundResolution;
+using ModMove.Application.Features.Refunds.Commands.RequestIncidentRefundDriverInfo;
 using ModMove.Application.Features.Refunds.Commands.RequestIncidentRefundInfo;
 using ModMove.Domain.Entities;
 using ModMove.Domain.Enums;
@@ -150,6 +151,64 @@ public class IncidentRefundTests
         var err2 = await Assert.ThrowsAsync<ForbiddenAccessException>(
             () => s.App.Sender.Send(new ProposeIncidentRefundResolutionCommand(incident.Id, 50_000m, "Lý do")));
         Assert.Equal("ACCOUNT_INACTIVE", err2.Code);
+    }
+
+    [Fact]
+    public async Task Asking_the_driver_on_an_incident_refund_records_target_and_sends_REFUND_INFO_REQUESTED_GB43()
+    {
+        var (s, order, incident, refund) = WithRefund();
+
+        await s.App.Sender.Send(new RequestIncidentRefundDriverInfoCommand(incident.Id, " Xin ảnh hiện trường lúc xe dừng "));
+
+        Assert.Equal(s.Driver.Id, refund.DriverInfoTargetId);
+        Assert.Equal("Xin ảnh hiện trường lúc xe dừng", refund.DriverInfoRequestNote);
+        Assert.Equal(1, s.App.UnitOfWork.Saves);
+
+        var notification = Assert.Single(s.SentTo(s.Driver));
+        Assert.Equal("REFUND_INFO_REQUESTED", notification.Type);
+        Assert.Contains("Xin ảnh hiện trường lúc xe dừng", notification.Body);
+        Assert.Equal(order.Id.ToString(), notification.Data!["orderId"]);
+        Assert.Equal(refund.Id.ToString(), notification.Data["refundId"]);
+    }
+
+    [Fact]
+    public async Task Asking_the_driver_on_an_incident_refund_falls_back_to_driver_reporter_or_blocks_cancellation_GB41_GB43()
+    {
+        var s = new DispatcherSetup();
+        var unassignedOrder = ShippingOrder.Create(
+            "MM20261020088", s.Customer.Id, 1, null,
+            "A", 21.0m, 105.8m, "B", 21.1m, 105.9m, "Bình", "0912345678",
+            12m, 30, false, 180_000, 0, 0, PaymentMethod.PayOS, null,
+            CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, ["a.jpg"], null), DispatcherSetup.Now);
+        unassignedOrder.MarkPaid(DispatcherSetup.Now);
+        s.App.Orders.Add(unassignedOrder);
+
+        // Fallback 1: order has no DriverProfileId, but incident was reported by a Driver user -> targets that driver
+        var driverReportedIncident = InTransitIncident.Report(unassignedOrder.Id, s.Driver.Id, IncidentType.VehicleBreakdown, "Xe hỏng", null, null, null);
+        s.App.Incidents.Add(driverReportedIncident);
+        var fallbackRefund = Refund.Request(unassignedOrder.Id, driverReportedIncident.Id, RefundSourceType.Incident, "Hoàn sự cố", null, 50_000m);
+        s.App.Refunds.Add(fallbackRefund);
+
+        await s.App.Sender.Send(new RequestIncidentRefundDriverInfoCommand(driverReportedIncident.Id, "Xác nhận sự cố"));
+        Assert.Equal(s.Driver.Id, fallbackRefund.DriverInfoTargetId);
+
+        // Fallback 2: neither order nor incident reporter is a Driver -> 422 BUSINESS_RULE
+        var customerReportedIncident = InTransitIncident.Report(unassignedOrder.Id, s.Customer.Id, IncidentType.Other, "Khách báo", null, null, null);
+        s.App.Incidents.Add(customerReportedIncident);
+        var noDriverRefund = Refund.Request(unassignedOrder.Id, customerReportedIncident.Id, RefundSourceType.Incident, "Hoàn", null, 50_000m);
+        s.App.Refunds.Add(noDriverRefund);
+
+        var noDriverErr = await Assert.ThrowsAsync<DomainException>(
+            () => s.App.Sender.Send(new RequestIncidentRefundDriverInfoCommand(customerReportedIncident.Id, "Hỏi tài xế")));
+        Assert.Null(noDriverErr.Code); // mapped to 422 BUSINESS_RULE by ExceptionHandlingMiddleware
+        Assert.Contains("no assigned driver", noDriverErr.Message);
+
+        // Cancellation refund -> REFUND_NOT_FOR_DISPATCHER
+        noDriverRefund.Withdraw();
+        s.App.Refunds.Add(Refund.Request(unassignedOrder.Id, customerReportedIncident.Id, RefundSourceType.Cancellation, "Hủy", null, 180_000m));
+        var cancelErr = await Assert.ThrowsAsync<DomainException>(
+            () => s.App.Sender.Send(new RequestIncidentRefundDriverInfoCommand(customerReportedIncident.Id, "Hỏi tài xế")));
+        Assert.Equal("REFUND_NOT_FOR_DISPATCHER", cancelErr.Code);
     }
 }
 

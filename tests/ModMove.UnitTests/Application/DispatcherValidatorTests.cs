@@ -10,7 +10,9 @@ using ModMove.Application.Features.Monitoring.Queries.ListDispatcherOrders;
 using ModMove.Application.Features.Monitoring.Queries.ListHandledCases;
 using ModMove.Application.Features.Refunds.Commands.ProposeComplaintResolution;
 using ModMove.Application.Features.Refunds.Commands.ProposeIncidentRefundResolution;
+using ModMove.Application.Features.Refunds.Commands.RequestComplaintDriverInfo;
 using ModMove.Application.Features.Refunds.Commands.RequestComplaintInfo;
+using ModMove.Application.Features.Refunds.Commands.RequestIncidentRefundDriverInfo;
 using ModMove.Application.Features.Refunds.Commands.RequestIncidentRefundInfo;
 using ModMove.Application.Features.Refunds.Queries.GetComplaintById;
 using ModMove.Application.Features.Refunds.Queries.ListComplaints;
@@ -268,5 +270,29 @@ public class DispatcherComplaintValidatorTests
 
         _getComplaintByIdValidator.TestValidate(new GetComplaintByIdQuery(10)).ShouldNotHaveAnyValidationErrors();
         _getComplaintByIdValidator.TestValidate(new GetComplaintByIdQuery(0)).ShouldHaveValidationErrorFor(x => x.Id);
+    }
+
+    [Fact]
+    public void RequestComplaintDriverInfo_and_RequestIncidentRefundDriverInfo_validators_enforce_id_and_note_bounds_GB43()
+    {
+        var complaintDriverValidator = new RequestComplaintDriverInfoCommandValidator();
+        complaintDriverValidator.TestValidate(new RequestComplaintDriverInfoCommand(1, "Vui lòng giải trình"))
+            .ShouldNotHaveAnyValidationErrors();
+        complaintDriverValidator.TestValidate(new RequestComplaintDriverInfoCommand(0, "Vui lòng giải trình"))
+            .ShouldHaveValidationErrorFor(x => x.ComplaintId);
+        complaintDriverValidator.TestValidate(new RequestComplaintDriverInfoCommand(1, "   "))
+            .ShouldHaveValidationErrorFor(x => x.Note);
+        complaintDriverValidator.TestValidate(new RequestComplaintDriverInfoCommand(1, new string('x', 1001)))
+            .ShouldHaveValidationErrorFor(x => x.Note);
+
+        var incidentDriverValidator = new RequestIncidentRefundDriverInfoCommandValidator();
+        incidentDriverValidator.TestValidate(new RequestIncidentRefundDriverInfoCommand(1, "Vui lòng gửi ảnh đối chứng"))
+            .ShouldNotHaveAnyValidationErrors();
+        incidentDriverValidator.TestValidate(new RequestIncidentRefundDriverInfoCommand(-1, "Vui lòng gửi ảnh đối chứng"))
+            .ShouldHaveValidationErrorFor(x => x.IncidentId);
+        incidentDriverValidator.TestValidate(new RequestIncidentRefundDriverInfoCommand(1, ""))
+            .ShouldHaveValidationErrorFor(x => x.Note);
+        incidentDriverValidator.TestValidate(new RequestIncidentRefundDriverInfoCommand(1, new string('x', 1001)))
+            .ShouldHaveValidationErrorFor(x => x.Note);
     }
 }
