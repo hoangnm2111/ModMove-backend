@@ -39,6 +39,15 @@ public sealed class Refund : BaseAuditableEntity, IAggregateRoot
     /// <summary>The customer's answer to <see cref="InfoRequestNote"/> (UC-DIS-14, DECISIONS 7.4).</summary>
     public string? CustomerReply { get; private set; }
 
+    public long? DriverInfoTargetId { get; private set; }
+    public string? DriverInfoRequestNote { get; private set; }
+
+    /// <summary>The driver's answer to <see cref="DriverInfoRequestNote"/> (UC-DIS-14, GB-43).</summary>
+    public string? DriverReply { get; private set; }
+
+    /// <summary>Counter-evidence photos uploaded by the driver (separate 5-photo quota from <see cref="EvidenceUrls"/>).</summary>
+    public List<string>? DriverEvidenceUrls { get; private set; }
+
     public RefundStatus RefundStatus { get; private set; } = RefundStatus.Requested;
     public string? BankReferenceCode { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }
@@ -103,6 +112,37 @@ public sealed class Refund : BaseAuditableEntity, IAggregateRoot
 
         CustomerReply = reply;
         EvidenceUrls = evidence;
+        RowVersion++;
+    }
+
+    public void RequestDriverInfo(long driverUserId, string note)
+    {
+        EnsureStatus(RefundStatus.Requested);
+        EnsureDispatcherStep();
+        DriverInfoTargetId = driverUserId;
+        DriverInfoRequestNote = note;
+        DriverReply = null; // a new question waits for a new answer (UC-DIS-14)
+        RowVersion++;
+    }
+
+    /// <summary>
+    /// UC-DIS-14 / GB-43: the targeted driver answers a dispatcher's request with text and optional photos;
+    /// driver photos join <see cref="DriverEvidenceUrls"/> (separate 5-photo quota from customer).
+    /// </summary>
+    public void ReplyByDriver(long driverUserId, string reply, IEnumerable<string>? extraEvidenceUrls)
+    {
+        EnsureStatus(RefundStatus.Requested);
+        if (DriverInfoRequestNote is null)
+            throw new DomainException("The dispatcher has not asked the driver for more information.", "NO_INFO_REQUEST");
+        if (DriverInfoTargetId != driverUserId)
+            throw new DomainException("This information request does not belong to you.", "ORDER_NOT_YOURS");
+
+        var evidence = (DriverEvidenceUrls ?? []).Concat(extraEvidenceUrls ?? []).ToList();
+        if (evidence.Count > BusinessRules.MaxRefundEvidencePhotos)
+            throw new DomainException($"At most {BusinessRules.MaxRefundEvidencePhotos} photos in all.", "TOO_MANY_PHOTOS");
+
+        DriverReply = reply;
+        DriverEvidenceUrls = evidence;
         RowVersion++;
     }
 

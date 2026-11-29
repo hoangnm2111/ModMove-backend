@@ -332,6 +332,109 @@ public class RefundDomainTests
     }
 
     // ==========================================
+    // 3b. Driver Info Request & Reply (UC-DIS-14, GB-43)
+    // ==========================================
+
+    [Theory]
+    [InlineData(RefundSourceType.Complaint)]
+    [InlineData(RefundSourceType.Incident)]
+    public void RequestDriverInfo_sets_target_and_note_and_resets_previous_driver_reply_GB43(RefundSourceType source)
+    {
+        var refund = Refund.Request(10, source == RefundSourceType.Incident ? 5 : null, source, "Hàng móp", ["c1.jpg"], 100_000m);
+        var versionBefore = refund.RowVersion;
+
+        refund.RequestDriverInfo(driverUserId: 42, note: "Vui lòng giải trình tình trạng thùng hàng lúc giao");
+
+        Assert.Equal(42L, refund.DriverInfoTargetId);
+        Assert.Equal("Vui lòng giải trình tình trạng thùng hàng lúc giao", refund.DriverInfoRequestNote);
+        Assert.Null(refund.DriverReply);
+        Assert.Equal(RefundStatus.Requested, refund.RefundStatus);
+        Assert.Equal(versionBefore + 1, refund.RowVersion);
+
+        refund.ReplyByDriver(42, "Lúc giao thùng nguyên vẹn", ["d1.jpg", "d2.jpg"]);
+        Assert.Equal("Lúc giao thùng nguyên vẹn", refund.DriverReply);
+        Assert.Equal(2, refund.DriverEvidenceUrls!.Count);
+
+        // Asking a second question resets DriverReply while keeping previously uploaded driver photos
+        refund.RequestDriverInfo(driverUserId: 42, note: "Chụp rõ góc phải biên bản");
+        Assert.Equal("Chụp rõ góc phải biên bản", refund.DriverInfoRequestNote);
+        Assert.Null(refund.DriverReply);
+        Assert.Equal(2, refund.DriverEvidenceUrls!.Count);
+    }
+
+    [Fact]
+    public void RequestDriverInfo_blocks_cancellation_refund_with_REFUND_NOT_FOR_DISPATCHER_GB41()
+    {
+        var refund = Refund.Request(10, null, RefundSourceType.Cancellation, "Hủy đơn", null, 180_000m);
+
+        var ex = Assert.Throws<DomainException>(() => refund.RequestDriverInfo(42, "Câu hỏi"));
+
+        Assert.Equal("REFUND_NOT_FOR_DISPATCHER", ex.Code);
+    }
+
+    [Theory]
+    [InlineData(RefundStatus.Approved)]
+    [InlineData(RefundStatus.Rejected)]
+    [InlineData(RefundStatus.Withdrawn)]
+    public void RequestDriverInfo_and_ReplyByDriver_reject_non_requested_refunds(RefundStatus status)
+    {
+        var refund = Refund.Request(10, null, RefundSourceType.Complaint, "Hỏng", null, 100_000m);
+        refund.RequestDriverInfo(42, "Giải trình");
+
+        switch (status)
+        {
+            case RefundStatus.Approved:
+                refund.Propose(50_000m, "Hoàn một nửa", 7);
+                refund.Approve(99, Now);
+                break;
+            case RefundStatus.Rejected:
+                refund.RejectRefund(99, Now);
+                break;
+            case RefundStatus.Withdrawn:
+                refund.Withdraw();
+                break;
+        }
+
+        Assert.Throws<DomainException>(() => refund.RequestDriverInfo(42, "Hỏi lại"));
+        Assert.Throws<DomainException>(() => refund.ReplyByDriver(42, "Trả lời muộn", null));
+    }
+
+    [Fact]
+    public void ReplyByDriver_has_separate_5_photo_quota_from_customer_and_enforces_ownership_GB43()
+    {
+        var customerPhotos = new[] { "c1.jpg", "c2.jpg", "c3.jpg", "c4.jpg", "c5.jpg" };
+        var refund = Refund.Request(10, null, RefundSourceType.Complaint, "Hỏng", customerPhotos, 100_000m);
+
+        // Cannot reply before Dispatcher asks the driver (even if Dispatcher asked the customer)
+        refund.RequestMoreInfo("Hỏi khách hàng");
+        var noReq = Assert.Throws<DomainException>(() => refund.ReplyByDriver(42, "Giải trình", ["d1.jpg"]));
+        Assert.Equal("NO_INFO_REQUEST", noReq.Code);
+
+        refund.RequestDriverInfo(42, "Hỏi tài xế");
+
+        // Another driver cannot reply
+        var wrongDriver = Assert.Throws<DomainException>(() => refund.ReplyByDriver(99, "Giải trình hộ", ["d1.jpg"]));
+        Assert.Equal("ORDER_NOT_YOURS", wrongDriver.Code);
+
+        // Driver gets full 5-photo quota even though customer already has 5 photos
+        refund.ReplyByDriver(42, "Lần 1", ["d1.jpg", "d2.jpg", "d3.jpg"]);
+        Assert.Equal(3, refund.DriverEvidenceUrls!.Count);
+        Assert.Equal(5, refund.EvidenceUrls!.Count);
+
+        refund.RequestDriverInfo(42, "Bổ sung thêm");
+
+        // 3 existing + 3 new = 6 -> TOO_MANY_PHOTOS
+        var tooMany = Assert.Throws<DomainException>(() =>
+            refund.ReplyByDriver(42, "Lần 2 quá ảnh", ["d4.jpg", "d5.jpg", "d6.jpg"]));
+        Assert.Equal("TOO_MANY_PHOTOS", tooMany.Code);
+
+        // 3 existing + 2 new = 5 -> succeeds
+        refund.ReplyByDriver(42, "Lần 2 đủ 5 ảnh", ["d4.jpg", "d5.jpg"]);
+        Assert.Equal("Lần 2 đủ 5 ảnh", refund.DriverReply);
+        Assert.Equal(5, refund.DriverEvidenceUrls!.Count);
+    }
+
+    // ==========================================
     // 4. DriverWallet & WalletTransaction Withdrawal Edge Cases
     // ==========================================
 

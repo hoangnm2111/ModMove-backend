@@ -1020,6 +1020,24 @@ namespace ModMove.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(1000)")
                         .HasColumnName("decision_note");
 
+                    b.Property<string>("DriverEvidenceUrls")
+                        .HasColumnType("json")
+                        .HasColumnName("driver_evidence_urls");
+
+                    b.Property<string>("DriverInfoRequestNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("driver_info_request_note");
+
+                    b.Property<long?>("DriverInfoTargetId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("driver_info_target_id");
+
+                    b.Property<string>("DriverReply")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("driver_reply");
+
                     b.Property<string>("EvidenceUrls")
                         .HasColumnType("json")
                         .HasColumnName("evidence_urls");
@@ -1124,6 +1142,8 @@ namespace ModMove.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApprovedBy");
+
+                    b.HasIndex("DriverInfoTargetId");
 
                     b.HasIndex("IncidentId");
 
@@ -1837,6 +1857,11 @@ namespace ModMove.Infrastructure.Persistence.Migrations
                     b.HasOne("ModMove.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("ApprovedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ModMove.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("DriverInfoTargetId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ModMove.Domain.Entities.InTransitIncident", null)
