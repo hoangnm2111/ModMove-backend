@@ -60,6 +60,8 @@ internal sealed class GetIncidentByIdQueryHandler(ISqlConnectionFactory connecti
                r.requested_amount AS RequestedAmount, r.proposed_amount AS ProposedAmount,
                r.proposal_reason AS ProposalReason, r.proposed_by AS ProposedById,
                r.info_request_note AS InfoRequestNote, r.customer_reply AS CustomerReply,
+               r.driver_info_request_note AS DriverInfoRequestNote, r.driver_reply AS DriverReply,
+               r.driver_evidence_urls AS DriverEvidenceUrlsJson,
                r.refund_status AS RefundStatus, r.created_at AS CreatedAt
         FROM refunds r
         WHERE r.incident_id = @IncidentId
@@ -129,7 +131,9 @@ internal sealed class GetIncidentByIdQueryHandler(ISqlConnectionFactory connecti
                 refundRow.RequestedAmount, refundRow.ProposedAmount,
                 refundRow.ProposalReason, refundRow.ProposedById,
                 refundRow.InfoRequestNote, refundRow.CustomerReply,
-                refundRow.RefundStatus, SqlHelpers.ToUtc(refundRow.CreatedAt))
+                refundRow.RefundStatus, SqlHelpers.ToUtc(refundRow.CreatedAt),
+                refundRow.DriverInfoRequestNote, refundRow.DriverReply,
+                SqlHelpers.ParseJsonList(refundRow.DriverEvidenceUrlsJson).Select(storage.CreateViewUrl).ToList())
             : null;
 
         return new IncidentDetailResponse(
@@ -220,6 +224,9 @@ internal sealed class GetIncidentByIdQueryHandler(ISqlConnectionFactory connecti
         public long? ProposedById { get; init; }
         public string? InfoRequestNote { get; init; }
         public string? CustomerReply { get; init; }
+        public string? DriverInfoRequestNote { get; init; }
+        public string? DriverReply { get; init; }
+        public string? DriverEvidenceUrlsJson { get; init; }
         public string RefundStatus { get; init; } = "";
         public DateTime CreatedAt { get; init; }
     }

@@ -19,6 +19,8 @@ internal sealed class GetComplaintByIdQueryHandler(ISqlConnectionFactory connect
                r.proposal_reason AS ProposalReason, r.proposed_by AS ProposedById,
                proposer.full_name AS ProposedByName,
                r.info_request_note AS InfoRequestNote, r.customer_reply AS CustomerReply,
+               r.driver_info_request_note AS DriverInfoRequestNote, r.driver_reply AS DriverReply,
+               r.driver_evidence_urls AS DriverEvidenceUrlsJson,
                r.refund_status AS RefundStatus, r.bank_reference_code AS BankReferenceCode,
                r.decided_at AS DecidedAt, r.processed_at AS ProcessedAt, r.created_at AS CreatedAt,
                o.pickup_address AS PickupAddress, o.dropoff_address AS DropoffAddress,
@@ -86,14 +88,18 @@ internal sealed class GetComplaintByIdQueryHandler(ISqlConnectionFactory connect
         var historyRows = (await grid.ReadAsync<HistoryRow>()).ToList();
         var incidentRows = (await grid.ReadAsync<IncidentRow>()).ToList();
 
-        var stage = row.RefundStatus != nameof(RefundStatus.Requested)
+        var isRequested = row.RefundStatus == nameof(RefundStatus.Requested);
+        var waitingForCustomerReply = isRequested && row.InfoRequestNote is not null && row.CustomerReply is null;
+        var waitingForDriverReply = isRequested && row.DriverInfoRequestNote is not null && row.DriverReply is null;
+
+        var stage = !isRequested
             ? ComplaintStage.Closed
             : row.ProposedById.HasValue
                 ? ComplaintStage.ProposedToAdmin
-                : row.CustomerReply is not null
-                    ? ComplaintStage.CustomerReplied
-                    : row.InfoRequestNote is not null
-                        ? ComplaintStage.WaitingForCustomer
+                : waitingForCustomerReply || waitingForDriverReply
+                    ? ComplaintStage.WaitingForCustomer
+                    : row.CustomerReply is not null || row.DriverReply is not null
+                        ? ComplaintStage.CustomerReplied
                         : ComplaintStage.NeedsReview;
 
         var cargo = row.CargoType is not null
@@ -157,7 +163,10 @@ internal sealed class GetComplaintByIdQueryHandler(ISqlConnectionFactory connect
             SqlHelpers.ToUtc(row.ProcessedAt),
             SqlHelpers.ToUtc(row.CreatedAt),
             order, customer, driver, evidence, rating, incidents, histories,
-            row.ReasonCode, row.ReasonCodeName);
+            row.ReasonCode, row.ReasonCodeName,
+            row.DriverInfoRequestNote, row.DriverReply,
+            SqlHelpers.ParseJsonList(row.DriverEvidenceUrlsJson).Select(storage.CreateViewUrl).ToList(),
+            waitingForCustomerReply, waitingForDriverReply);
     }
 
     private sealed class Row
@@ -177,6 +186,9 @@ internal sealed class GetComplaintByIdQueryHandler(ISqlConnectionFactory connect
         public string? ProposedByName { get; init; }
         public string? InfoRequestNote { get; init; }
         public string? CustomerReply { get; init; }
+        public string? DriverInfoRequestNote { get; init; }
+        public string? DriverReply { get; init; }
+        public string? DriverEvidenceUrlsJson { get; init; }
         public string RefundStatus { get; init; } = "";
         public string? BankReferenceCode { get; init; }
         public DateTime? DecidedAt { get; init; }

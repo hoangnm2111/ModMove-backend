@@ -43,7 +43,10 @@ public sealed record AdminRefundDetailResponse(
     string? LicensePlate,
     AdminPayoutAccount? PayoutAccount,
     bool HasPayoutAccount,
-    string? PayoutFailureReason);
+    string? PayoutFailureReason,
+    string? DriverInfoRequestNote = null,
+    string? DriverReply = null,
+    IReadOnlyList<string>? DriverEvidenceUrls = null);
 
 /// <summary>R-01: full bank account shown to the Administrator to make the manual transfer (Q7).</summary>
 public sealed record AdminPayoutAccount(

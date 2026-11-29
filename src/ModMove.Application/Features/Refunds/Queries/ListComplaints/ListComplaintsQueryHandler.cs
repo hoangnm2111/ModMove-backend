@@ -13,8 +13,9 @@ internal sealed class ListComplaintsQueryHandler(ISqlConnectionFactory connectio
         CASE
             WHEN r.refund_status != 'Requested' THEN 'Closed'
             WHEN r.proposed_by IS NOT NULL THEN 'ProposedToAdmin'
-            WHEN r.customer_reply IS NOT NULL THEN 'CustomerReplied'
-            WHEN r.info_request_note IS NOT NULL THEN 'WaitingForCustomer'
+            WHEN (r.info_request_note IS NOT NULL AND r.customer_reply IS NULL)
+              OR (r.driver_info_request_note IS NOT NULL AND r.driver_reply IS NULL) THEN 'WaitingForCustomer'
+            WHEN r.customer_reply IS NOT NULL OR r.driver_reply IS NOT NULL THEN 'CustomerReplied'
             ELSE 'NeedsReview'
         END
         """;
@@ -37,12 +38,18 @@ internal sealed class ListComplaintsQueryHandler(ISqlConnectionFactory connectio
                r.reason AS Reason,
                r.requested_amount AS RequestedAmount, r.proposed_amount AS ProposedAmount,
         """ + "\n" + StageExpression + " AS Stage,\n" + """
+               (r.refund_status = 'Requested' AND r.info_request_note IS NOT NULL AND r.customer_reply IS NULL) AS WaitingForCustomerReply,
+               (r.refund_status = 'Requested' AND r.driver_info_request_note IS NOT NULL AND r.driver_reply IS NULL) AS WaitingForDriverReply,
                r.refund_status AS RefundStatus, o.delivered_at AS DeliveredAt,
                r.created_at AS CreatedAt, COUNT(*) OVER() AS TotalCount
         """ + "\n" + From + "\n" + """
         ORDER BY CASE
-            WHEN r.refund_status = 'Requested' AND r.proposed_by IS NULL AND (r.info_request_note IS NULL OR r.customer_reply IS NOT NULL) THEN 0
-            WHEN r.refund_status = 'Requested' AND r.info_request_note IS NOT NULL AND r.customer_reply IS NULL AND r.proposed_by IS NULL THEN 1
+            WHEN r.refund_status = 'Requested' AND r.proposed_by IS NULL
+                 AND (r.info_request_note IS NULL OR r.customer_reply IS NOT NULL)
+                 AND (r.driver_info_request_note IS NULL OR r.driver_reply IS NOT NULL) THEN 0
+            WHEN r.refund_status = 'Requested' AND r.proposed_by IS NULL
+                 AND ((r.info_request_note IS NOT NULL AND r.customer_reply IS NULL)
+                      OR (r.driver_info_request_note IS NOT NULL AND r.driver_reply IS NULL)) THEN 1
             WHEN r.refund_status = 'Requested' AND r.proposed_by IS NOT NULL THEN 2
             ELSE 3
         END, r.created_at, r.id
@@ -74,7 +81,8 @@ internal sealed class ListComplaintsQueryHandler(ISqlConnectionFactory connectio
             r.Id, r.OrderId, r.OrderCode, r.CustomerName, r.Reason,
             r.RequestedAmount, r.ProposedAmount, r.Stage, r.RefundStatus,
             SqlHelpers.ToUtc(r.DeliveredAt), SqlHelpers.ToUtc(r.CreatedAt),
-            r.ReasonCode, r.ReasonCodeName)).ToList();
+            r.ReasonCode, r.ReasonCodeName,
+            r.WaitingForCustomerReply, r.WaitingForDriverReply)).ToList();
 
         return new PagedResult<ComplaintListItemResponse>(items, request.Page, request.PageSize, total);
     }
@@ -91,6 +99,8 @@ internal sealed class ListComplaintsQueryHandler(ISqlConnectionFactory connectio
         public decimal RequestedAmount { get; init; }
         public decimal? ProposedAmount { get; init; }
         public string Stage { get; init; } = "";
+        public bool WaitingForCustomerReply { get; init; }
+        public bool WaitingForDriverReply { get; init; }
         public string RefundStatus { get; init; } = "";
         public DateTime? DeliveredAt { get; init; }
         public DateTime CreatedAt { get; init; }

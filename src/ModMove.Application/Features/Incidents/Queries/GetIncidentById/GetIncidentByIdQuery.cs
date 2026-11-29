@@ -101,4 +101,7 @@ public sealed record IncidentRefundDetails(
     string? InfoRequestNote,
     string? CustomerReply,
     string RefundStatus,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? DriverInfoRequestNote = null,
+    string? DriverReply = null,
+    IReadOnlyList<string>? DriverEvidenceUrls = null);
