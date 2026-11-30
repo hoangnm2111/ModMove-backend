@@ -69,6 +69,11 @@ internal static class CustomerRefundRules
         rule.GreaterThan(0).LessThanOrEqualTo(MaxAmount)
             .Must(amount => amount == decimal.Truncate(amount)).WithMessage("The amount must be a whole number of VND.");
 
+    /// <summary>Dispatcher proposal is whole VND from 0 up to DECIMAL(15,2); <= requestedAmount is checked by the Refund entity.</summary>
+    public static IRuleBuilderOptions<T, decimal> ValidProposedAmount<T>(this IRuleBuilder<T, decimal> rule) =>
+        rule.GreaterThanOrEqualTo(0).LessThanOrEqualTo(MaxAmount)
+            .Must(amount => amount == decimal.Truncate(amount)).WithMessage("The amount must be a whole number of VND.");
+
     /// <summary>Notice to the Dispatcher console about a refund request (realtime only, B12).</summary>
     public static Task NotifyDispatchersAsync(
         this INotificationService notifications, string type, string title, Refund refund, CancellationToken cancellationToken) =>

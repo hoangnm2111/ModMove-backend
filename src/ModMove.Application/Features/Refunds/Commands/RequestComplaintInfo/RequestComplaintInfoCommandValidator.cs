@@ -7,6 +7,6 @@ internal sealed class RequestComplaintInfoCommandValidator : AbstractValidator<R
     public RequestComplaintInfoCommandValidator()
     {
         RuleFor(x => x.ComplaintId).GreaterThan(0);
-        RuleFor(x => x.Note).NotEmpty().MaximumLength(1000);
+        RuleFor(x => x.Note).NotEmpty().MaximumLength(CustomerRefundRules.MaxTextLength);
     }
 }
