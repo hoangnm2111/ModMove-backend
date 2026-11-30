@@ -94,19 +94,31 @@ internal sealed class CancelOrderByIncidentCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var driverUserId = await driverProfiles.DriverUserIdAsync(order, cancellationToken);
+        // The stored note keeps the code; people read what happens to the cargo in words (2.6).
+        var told = CargoWords(request.CargoDisposition) is { } words ? $"{reason} {words}" : reason;
         var customerDetail = request.Refund
             ? (remaining == order.TotalFee
-                ? $"Đơn đã bị hủy và chuyển duyệt hoàn 100% tiền cước. {note}"
+                ? $"Đơn đã bị hủy và chuyển duyệt hoàn 100% tiền cước. {told}"
                 : remaining > 0m
-                    ? $"Đơn đã bị hủy và chuyển duyệt hoàn phần cước còn lại ({remaining:N0} đ). {note}"
-                    : $"Đơn đã bị hủy (toàn bộ tiền cước đã được duyệt hoàn trước đó). {note}")
-            : $"Đơn đã bị hủy. {note}";
+                    ? $"Đơn đã bị hủy và chuyển duyệt hoàn phần cước còn lại ({remaining:N0} đ). {told}"
+                    : $"Đơn đã bị hủy (toàn bộ tiền cước đã được duyệt hoàn trước đó). {told}")
+            : $"Đơn đã bị hủy. {told}";
+        long[] alreadyTold = driverUserId is { } holder ? [holder] : [];
+        var previousReporters = await IncidentNotifications.PreviousDriverReportersAsync(
+            [incident, .. otherOpenIncidents], alreadyTold, users, cancellationToken);
         await IncidentNotifications.NotifyOrderCancelledAsync(
-            notifications, order, driverUserId, incident, customerDetail, note, cancellationToken);
+            notifications, order, driverUserId, incident, customerDetail, told, previousReporters, cancellationToken);
 
         // R-01: a new refund was created; the money has nowhere to go until the customer gives a bank account.
         if (request.Refund && remaining > 0m)
             await notifications.NotifyCustomerAsync(order, CustomerEvent.RefundBankInfoRequired, cancellationToken);
     }
+
+    private static string? CargoWords(CargoDisposition? disposition) => disposition switch
+    {
+        CargoDisposition.ReturnToPickup => "Tài xế chở hàng về lại điểm lấy.",
+        CargoDisposition.Keep => "Tài xế giữ hàng lại, chờ Điều phối viên liên hệ.",
+        _ => null,
+    };
 }
 

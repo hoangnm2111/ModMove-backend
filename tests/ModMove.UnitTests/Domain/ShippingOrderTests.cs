@@ -921,4 +921,38 @@ public class ShippingOrderTests
 
         Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
     }
+
+    // An order stuck this way only exists in data from before DECISIONS 5.4, so the status is set directly.
+    private static ShippingOrder SenderCashOrderIn(OrderStatus status, decimal distanceFee = 200_000)
+    {
+        var order = NewOrder(PaymentMethod.Cash, PayerRole.Sender, distanceFee);
+        order.Accept(driverProfileId: 5, driverUserId: 9, Now);
+        typeof(ShippingOrder).GetProperty("OrderStatus")!.SetValue(order, status);
+        return order;
+    }
+
+    [Fact]
+    public void A_stuck_unpaid_sender_cash_order_in_transit_cannot_be_reassigned_5_4()
+    {
+        var order = SenderCashOrderIn(OrderStatus.InTransit);
+
+        var error = Assert.Throws<DomainException>(() => order.ReassignDriver(6, 77, null));
+
+        Assert.Equal("CASH_COLLECTION_NOT_ALLOWED", error.Code);
+        Assert.Equal((OrderStatus.InTransit, (long?)5), (order.OrderStatus, order.DriverProfileId));
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.Accepted, 200_000)]
+    [InlineData(OrderStatus.Arrived, 200_000)]
+    [InlineData(OrderStatus.PickedUp, 200_000)]
+    [InlineData(OrderStatus.InTransit, 20_000)] // the 20 000 discount makes it a 0 VND order
+    public void An_unpaid_sender_cash_order_still_at_pickup_or_free_can_be_reassigned_5_4(OrderStatus status, int distanceFee)
+    {
+        var order = SenderCashOrderIn(status, distanceFee);
+
+        order.ReassignDriver(6, 77, null);
+
+        Assert.Equal((OrderStatus.Accepted, (long?)6), (order.OrderStatus, order.DriverProfileId));
+    }
 }

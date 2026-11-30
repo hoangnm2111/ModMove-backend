@@ -87,8 +87,10 @@ internal sealed class ReassignIncidentDriverCommandHandler(
         incident.Resolve(IncidentDecision.ReassignDriver, reason, dispatcher.Id, now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        long[] told = oldProfile is { } previous ? [previous.UserId, newProfile.UserId] : [newProfile.UserId];
+        var previousReporters = await IncidentNotifications.PreviousDriverReportersAsync([incident], told, users, cancellationToken);
         await IncidentNotifications.NotifyReassignedAsync(
-            notifications, order, oldProfile?.UserId, newProfile.UserId, incident, reason, cancellationToken);
+            notifications, order, oldProfile?.UserId, newProfile.UserId, incident, reason, previousReporters, cancellationToken);
     }
 
     private static DomainException NotEligible(string message) => new(message, "DRIVER_NOT_ELIGIBLE");

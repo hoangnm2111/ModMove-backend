@@ -524,11 +524,20 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
     /// <summary>
     /// GB-17 / DECISIONS 7.2: dispatcher hands the order to another driver; the order goes back to Accepted, so the new
     /// driver arrives, re-checks the cargo and sends pickup photos again, with a fresh count of 5 submissions.
+    /// DECISIONS 5.4: a sender cash order that left the pickup unpaid cannot be reassigned, because the sender is not
+    /// at the vehicle to pay the new driver.
     /// </summary>
     public void ReassignDriver(long newDriverProfileId, long dispatcherId, string? note)
     {
         if (OrderStatus is not (OrderStatus.Accepted or OrderStatus.Arrived or OrderStatus.PickedUp or OrderStatus.InTransit))
             throw new DomainException("Only an order that already has a driver can be reassigned.");
+        if (OrderStatus == OrderStatus.InTransit && PaymentMethod == PaymentMethod.Cash && PayerRole == Enums.PayerRole.Sender
+            && PaymentStatus != PaymentStatus.Paid && TotalFee > 0)
+        {
+            throw new DomainException(
+                "The sender's cash was never collected and the sender is not at the vehicle; cancel the order instead.",
+                "CASH_COLLECTION_NOT_ALLOWED");
+        }
 
         var from = OrderStatus;
         DriverProfileId = newDriverProfileId;

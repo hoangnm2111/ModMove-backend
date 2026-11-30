@@ -163,25 +163,10 @@ public static class DriverNotifications
         if (candidates.Count == 0)
             return;
 
-        decimal radiusKm = 5m;
-        decimal requiredDeposit = 200_000m;
-        decimal commissionRate = 0.10m;
-        try
-        {
-            radiusKm = await settings.GetDecimalAsync(SettingKeys.MatchingRadiusKm, cancellationToken);
-            requiredDeposit = await settings.GetDecimalAsync(SettingKeys.RequiredDeposit, cancellationToken);
-            if (order.PaymentMethod == PaymentMethod.Cash)
-            {
-                commissionRate = await settings.GetDecimalAsync(SettingKeys.CommissionRate, cancellationToken);
-            }
-        }
-        catch
-        {
-            // Fall back to default seeded platform settings when running in a test fixture without Settings seeded.
-        }
-
+        var radiusKm = await settings.GetDecimalAsync(SettingKeys.MatchingRadiusKm, cancellationToken);
+        var requiredDeposit = await settings.GetDecimalAsync(SettingKeys.RequiredDeposit, cancellationToken);
         var orderCommission = order.PaymentMethod == PaymentMethod.Cash
-            ? order.CommissionFor(commissionRate)
+            ? order.CommissionFor(await settings.GetDecimalAsync(SettingKeys.CommissionRate, cancellationToken))
             : 0m;
 
         foreach (var profile in candidates)

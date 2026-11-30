@@ -78,9 +78,31 @@ internal static class IncidentNotifications
             cancellationToken);
     }
 
+    /// <summary>
+    /// DECISIONS B17: a driver hears the decision on their report even after the order moved to another driver. Returns the
+    /// drivers who reported any of <paramref name="incidents"/>, once each, without those in <paramref name="alreadyTold"/>.
+    /// </summary>
+    public static async Task<IReadOnlyList<long>> PreviousDriverReportersAsync(
+        IEnumerable<InTransitIncident> incidents, IReadOnlyCollection<long> alreadyTold, IUserRepository users,
+        CancellationToken cancellationToken)
+    {
+        var reporters = new List<long>();
+        foreach (var incident in incidents)
+        {
+            if (!alreadyTold.Contains(incident.ReportedBy)
+                && !reporters.Contains(incident.ReportedBy)
+                && await IncidentHandlingRules.ReportedByDriverAsync(incident, users, cancellationToken))
+            {
+                reporters.Add(incident.ReportedBy);
+            }
+        }
+
+        return reporters;
+    }
+
     public static async Task NotifyReassignedAsync(
         INotificationService notifications, ShippingOrder order, long? oldDriverUserId, long newDriverUserId,
-        InTransitIncident incident, string reason, CancellationToken cancellationToken)
+        InTransitIncident incident, string reason, IReadOnlyList<long> previousReporters, CancellationToken cancellationToken)
     {
         // Drivers do not join order-{id} groups (B12), so both the old and the new driver need OrderStatusChanged.
         await notifications.PublishOrderStatusAsync(order, newDriverUserId, cancellationToken);
@@ -90,11 +112,15 @@ internal static class IncidentNotifications
         await notifications.NotifyCustomerAsync(
             order, CustomerEvent.IncidentResolved, cancellationToken, $"Đơn đã được chuyển sang tài xế mới. {reason}");
 
-        await NotifyDriverDecisionAsync(
-            notifications, oldDriverUserId, order, incident, "ReassignDriver",
-            "Đơn đã chuyển tài xế",
-            $"Đơn {order.OrderCode} đã được điều phối sang tài xế khác. {reason}",
-            cancellationToken);
+        var movedAway = oldDriverUserId is { } old ? previousReporters.Prepend(old) : previousReporters;
+        foreach (var userId in movedAway)
+        {
+            await NotifyDriverDecisionAsync(
+                notifications, userId, order, incident, "ReassignDriver",
+                "Đơn đã chuyển tài xế",
+                $"Đơn {order.OrderCode} đã được điều phối sang tài xế khác. {reason}",
+                cancellationToken);
+        }
 
         await NotifyDriverDecisionAsync(
             notifications, newDriverUserId, order, incident, "ReassignDriver",
@@ -105,15 +131,20 @@ internal static class IncidentNotifications
 
     public static async Task NotifyOrderCancelledAsync(
         INotificationService notifications, ShippingOrder order, long? driverUserId,
-        InTransitIncident incident, string detailForCustomer, string detailForDriver, CancellationToken cancellationToken)
+        InTransitIncident incident, string detailForCustomer, string detailForDriver,
+        IReadOnlyList<long> previousReporters, CancellationToken cancellationToken)
     {
         await notifications.PublishOrderStatusAsync(order, driverUserId, cancellationToken);
         await notifications.NotifyCustomerAsync(order, CustomerEvent.IncidentResolved, cancellationToken, detailForCustomer);
-        await NotifyDriverDecisionAsync(
-            notifications, driverUserId, order, incident, "CancelOrder",
-            "Đơn đã bị hủy do sự cố",
-            $"Đơn {order.OrderCode} đã bị hủy bởi điều phối viên. {detailForDriver}",
-            cancellationToken);
+        var drivers = driverUserId is { } holder ? previousReporters.Prepend(holder) : previousReporters;
+        foreach (var userId in drivers)
+        {
+            await NotifyDriverDecisionAsync(
+                notifications, userId, order, incident, "CancelOrder",
+                "Đơn đã bị hủy do sự cố",
+                $"Đơn {order.OrderCode} đã bị hủy bởi điều phối viên. {detailForDriver}",
+                cancellationToken);
+        }
     }
 
     public static async Task NotifyIncidentCancelledAsync(

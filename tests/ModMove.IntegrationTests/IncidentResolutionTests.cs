@@ -628,5 +628,81 @@ public class IncidentResolutionTests
         Assert.Single(s.SentTo(s.Driver), n => n.Type == "INCIDENT_DECIDED");
         Assert.DoesNotContain(s.SentTo(newDriverUser), n => n.Type == "INCIDENT_DECIDED");
     }
+
+    /// <summary>Driver A reported two incidents, then the order moved to driver B on the first one; the second stays open.</summary>
+    private static (ShippingOrder Order, InTransitIncident LeftOpen, User NewDriver) LeftOpenByThePreviousDriver(DispatcherSetup s)
+    {
+        var order = s.InTransit();
+        var first = s.Incident(order);
+        var leftOpen = s.Incident(order, IncidentType.Other);
+        var (newDriverUser, newProfile, _) = s.ReplacementDriver();
+        order.ReassignDriver(newProfile.Id, s.Dispatcher.Id, "Đổi xe");
+        first.Resolve(IncidentDecision.ReassignDriver, "Đổi xe", s.Dispatcher.Id, DispatcherSetup.Now);
+        return (order, leftOpen, newDriverUser);
+    }
+
+    [Fact]
+    public async Task ReassignDriver_on_an_incident_left_by_the_previous_driver_tells_that_driver_B17()
+    {
+        var s = new DispatcherSetup();
+        var (_, leftOpen, b) = LeftOpenByThePreviousDriver(s);
+        var (c, cProfile, _) = s.ReplacementDriver("3");
+
+        await s.App.Sender.Send(new ReassignIncidentDriverCommand(leftOpen.Id, cProfile.Id, "Đổi lần hai"));
+
+        Assert.Single(s.SentTo(s.Driver), n => n.Type == "INCIDENT_DECIDED");
+        Assert.Single(s.SentTo(b), n => n.Type == "INCIDENT_DECIDED");
+        Assert.Single(s.SentTo(c), n => n.Type == "INCIDENT_DECIDED");
+    }
+
+    [Fact]
+    public async Task CancelOrderByIncident_on_an_incident_left_by_the_previous_driver_tells_that_driver_B17()
+    {
+        var s = new DispatcherSetup();
+        var (_, leftOpen, b) = LeftOpenByThePreviousDriver(s);
+
+        await s.App.Sender.Send(new CancelOrderByIncidentCommand(leftOpen.Id, "Hủy đơn", Refund: false));
+
+        Assert.Single(s.SentTo(s.Driver), n => n.Type == "INCIDENT_DECIDED");
+        Assert.Single(s.SentTo(b), n => n.Type == "INCIDENT_DECIDED");
+        Assert.DoesNotContain(s.SentTo(s.Customer), n => n.Type == "INCIDENT_DECIDED");
+    }
+
+    [Fact]
+    public async Task CancelOrderByIncident_closing_a_report_of_the_previous_driver_tells_that_driver_once_B17()
+    {
+        var s = new DispatcherSetup();
+        var (order, leftOpen, b) = LeftOpenByThePreviousDriver(s);
+        var byB = InTransitIncident.Report(order.Id, b.Id, IncidentType.Other, "Kẹt xe", null, null, null);
+        s.App.Incidents.Add(byB);
+
+        await s.App.Sender.Send(new CancelOrderByIncidentCommand(byB.Id, "Hủy đơn", Refund: false));
+
+        Assert.Equal(IncidentResolutionStatus.Cancelled, leftOpen.ResolutionStatus);
+        Assert.Single(s.SentTo(s.Driver), n => n.Type == "INCIDENT_DECIDED");
+        Assert.Single(s.SentTo(b), n => n.Type == "INCIDENT_DECIDED");
+    }
+
+    [Theory]
+    [InlineData(CargoDisposition.ReturnToPickup, "Tài xế chở hàng về lại điểm lấy.")]
+    [InlineData(CargoDisposition.Keep, "Tài xế giữ hàng lại, chờ Điều phối viên liên hệ.")]
+    public async Task CancelOrderByIncident_says_what_happens_to_the_cargo_in_words_2_6(CargoDisposition disposition, string words)
+    {
+        var s = new DispatcherSetup();
+        var order = s.InTransit();
+        var incident = s.Incident(order);
+
+        await s.App.Sender.Send(new CancelOrderByIncidentCommand(incident.Id, "Xe hỏng", Refund: false, disposition));
+
+        var toDriver = Assert.Single(s.SentTo(s.Driver), n => n.Type == "INCIDENT_DECIDED");
+        var toCustomer = Assert.Single(s.SentTo(s.Customer), n => n.Type == "INCIDENT_RESOLVED");
+        foreach (var body in new[] { toDriver.Body, toCustomer.Body })
+        {
+            Assert.Contains(words, body);
+            Assert.DoesNotContain("[Cargo:", body);
+        }
+
+        Assert.Contains(disposition.ToString(), order.CancellationReason); // stored note unchanged
+    }
 }
 
