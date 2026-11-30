@@ -5,6 +5,7 @@ using ModMove.Application.Common.Exceptions;
 using ModMove.Application.Common.Interfaces;
 using ModMove.Application.Common.Interfaces.Persistence;
 using ModMove.Application.Common.Messaging;
+using ModMove.Application.Features.Tracking;
 using ModMove.Domain.Constants;
 using ModMove.Domain.Entities;
 using ModMove.Domain.Enums;
@@ -143,15 +144,6 @@ internal static class DriverTripDetailReader
         WHERE order_id = @OrderId
         """;
 
-    private const string HandoverSql = """
-        SELECT i.latitude AS Latitude, i.longitude AS Longitude
-        FROM in_transit_incidents i
-        JOIN proof_of_deliveries p ON p.order_id = i.order_id
-        WHERE i.order_id = @OrderId AND i.resolution_decision = 'ReassignDriver'
-        ORDER BY i.resolved_at DESC, i.id DESC
-        LIMIT 1
-        """;
-
     private const string HistorySql = """
         SELECT from_status AS FromStatus,
                to_status AS ToStatus,
@@ -208,15 +200,10 @@ internal static class DriverTripDetailReader
         var history = (await grid.ReadAsync<HistoryRow>()).ToList();
         var incidents = (await grid.ReadAsync<IncidentRow>()).ToList();
 
-        // DECISIONS 7.2: when reassigned after pickup, the replacement driver navigates to the handover vehicle location.
+        // DECISIONS 7.2: handover point for the replacement driver, using the same rule as customer tracking.
         GeoPoint? handoverPoint = null;
         if (p is not null && o.OrderStatus is nameof(OrderStatus.Accepted) or nameof(OrderStatus.Arrived))
-        {
-            var handover = await connection.QueryFirstOrDefaultAsync<HandoverRow>(
-                new CommandDefinition(HandoverSql, parameters, cancellationToken: cancellationToken));
-            if (handover is { Latitude: { } hLat, Longitude: { } hLon })
-                handoverPoint = new GeoPoint(hLat, hLon);
-        }
+            handoverPoint = (await HandoverPoint.FindAsync(connection, orderId, cancellationToken))?.Vehicle;
 
         var rate = o.CommissionRate ?? currentCommissionRate;
         var commission = o.CommissionAmount ?? ShippingOrder.CommissionFor(rate, o.TotalFee);
@@ -370,12 +357,6 @@ internal static class DriverTripDetailReader
         public string? RejectionReason { get; init; }
         public string? DeliveryPhotoUrl { get; init; }
         public DateTime? DeliveryCompletionTime { get; init; }
-    }
-
-    private sealed class HandoverRow
-    {
-        public decimal? Latitude { get; init; }
-        public decimal? Longitude { get; init; }
     }
 
     private sealed class HistoryRow
