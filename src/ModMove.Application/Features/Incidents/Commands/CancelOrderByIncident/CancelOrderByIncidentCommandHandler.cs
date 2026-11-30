@@ -101,8 +101,11 @@ internal sealed class CancelOrderByIncidentCommandHandler(
                     ? $"Đơn đã bị hủy và chuyển duyệt hoàn phần cước còn lại ({remaining:N0} đ). {note}"
                     : $"Đơn đã bị hủy (toàn bộ tiền cước đã được duyệt hoàn trước đó). {note}")
             : $"Đơn đã bị hủy. {note}";
+        long[] told = driverUserId is { } holder ? [holder] : [];
+        var previousReporters = await IncidentNotifications.PreviousDriverReportersAsync(
+            [incident, .. otherOpenIncidents], told, users, cancellationToken);
         await IncidentNotifications.NotifyOrderCancelledAsync(
-            notifications, order, driverUserId, incident, customerDetail, note, cancellationToken);
+            notifications, order, driverUserId, incident, customerDetail, note, previousReporters, cancellationToken);
 
         // R-01: a new refund was created; the money has nowhere to go until the customer gives a bank account.
         if (request.Refund && remaining > 0m)
