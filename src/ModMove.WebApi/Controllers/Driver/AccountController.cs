@@ -10,6 +10,8 @@ public sealed class AccountController : ApiControllerBase
     /// ACCOUNT_HAS_PENDING_WITHDRAWAL; money left in or owed to the wallet → ACCOUNT_HAS_WALLET_BALANCE.
     /// </summary>
     [HttpDelete]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Delete(CancellationToken cancellationToken)
     {
         await Sender.Send(new DeleteMyDriverAccountCommand(), cancellationToken);

@@ -13,6 +13,10 @@ public sealed class UploadsController : ApiControllerBase
     /// </summary>
     [HttpPost]
     [RequestSizeLimit(10_000_000)]
+    [ProducesResponseType(typeof(DriverUploadResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<DriverUploadResponse> Upload(
         IFormFile file, [FromQuery] DriverUploadPurpose purpose, CancellationToken cancellationToken)
     {

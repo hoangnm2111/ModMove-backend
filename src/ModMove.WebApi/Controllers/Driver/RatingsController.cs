@@ -8,6 +8,7 @@ public sealed class RatingsController : ApiControllerBase
 {
     /// <summary>Average rating, 1..5 star counts and paginated customer reviews received by the signed-in driver.</summary>
     [HttpGet]
+    [ProducesResponseType(typeof(DriverRatingsResponse), StatusCodes.Status200OK)]
     public Task<DriverRatingsResponse> GetMine(
         [FromQuery] GetDriverRatingsQuery query, CancellationToken cancellationToken) =>
         Sender.Send(query, cancellationToken);

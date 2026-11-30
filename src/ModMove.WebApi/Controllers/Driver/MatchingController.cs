@@ -13,6 +13,7 @@ public sealed class MatchingController : ApiControllerBase
     /// driver's vehicle type and (for cash orders) deposit balance, sorted nearest pickup first.
     /// </summary>
     [HttpGet("orders")]
+    [ProducesResponseType(typeof(IReadOnlyList<NearbyOrderDto>), StatusCodes.Status200OK)]
     public Task<IReadOnlyList<NearbyOrderDto>> GetNearbyOrders(CancellationToken cancellationToken) =>
         Sender.Send(new GetNearbyOrdersQuery(), cancellationToken);
 
@@ -21,6 +22,10 @@ public sealed class MatchingController : ApiControllerBase
     /// Returns 409 CONFLICT if already taken by another driver, or 422 ORDER_CANCELLED / ORDER_NOT_AVAILABLE if closed.
     /// </summary>
     [HttpGet("orders/{id:long}")]
+    [ProducesResponseType(typeof(NearbyOrderDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public Task<NearbyOrderDetailResponse> GetOrderDetail(long id, CancellationToken cancellationToken) =>
         Sender.Send(new GetNearbyOrderDetailQuery(id), cancellationToken);
 
@@ -28,6 +33,10 @@ public sealed class MatchingController : ApiControllerBase
     /// UC-DRV-10, GB-08: the first eligible driver to accept takes the order; a second driver gets 409 CONFLICT.
     /// </summary>
     [HttpPost("orders/{id:long}/accept")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> AcceptOrder(long id, CancellationToken cancellationToken)
     {
         await Sender.Send(new AcceptOrderCommand(id), cancellationToken);
