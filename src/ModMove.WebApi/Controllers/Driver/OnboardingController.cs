@@ -10,6 +10,7 @@ public sealed class OnboardingController : ApiControllerBase
 {
     /// <summary>UC-DRV-04: latest application version, its status and, when Rejected, the reasons.</summary>
     [HttpGet("status")]
+    [ProducesResponseType(typeof(DriverOnboardingStatusResponse), StatusCodes.Status200OK)]
     public Task<DriverOnboardingStatusResponse> GetStatus(CancellationToken cancellationToken) =>
         Sender.Send(new GetMyApplicationStatusQuery(), cancellationToken);
 
@@ -18,6 +19,9 @@ public sealed class OnboardingController : ApiControllerBase
     /// plate used by another driver → 409.
     /// </summary>
     [HttpPost]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Submit(SubmitDriverApplicationCommand command, CancellationToken cancellationToken)
     {
         var id = await Sender.Send(command, cancellationToken);
@@ -29,6 +33,9 @@ public sealed class OnboardingController : ApiControllerBase
     /// and creates a new Pending version.
     /// </summary>
     [HttpPost("resubmit")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Resubmit(ResubmitDriverApplicationCommand command, CancellationToken cancellationToken)
     {
         var id = await Sender.Send(command, cancellationToken);

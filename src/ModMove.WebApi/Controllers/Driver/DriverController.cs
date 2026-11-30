@@ -25,11 +25,13 @@ public sealed class DriverController(ICurrentUserService currentUser) : ApiContr
 {
     /// <summary>UC-DRV-06: personal credentials, bank account, registered vehicle (dimensions, certificates) and rating summary.</summary>
     [HttpGet("profile")]
+    [ProducesResponseType(typeof(DriverProfileDetailResponse), StatusCodes.Status200OK)]
     public Task<DriverProfileDetailResponse> GetProfile(CancellationToken cancellationToken) =>
         Sender.Send(new GetDriverProfileQuery(), cancellationToken);
 
     /// <summary>Approval, Online state, wallet balances, current order and whether the last GPS point is stale (6.4).</summary>
     [HttpGet("status")]
+    [ProducesResponseType(typeof(DriverStatusResponse), StatusCodes.Status200OK)]
     public Task<DriverStatusResponse> GetStatus(CancellationToken cancellationToken) =>
         Sender.Send(new GetDriverStatusQuery(), cancellationToken);
 
@@ -39,6 +41,9 @@ public sealed class DriverController(ICurrentUserService currentUser) : ApiContr
     /// </summary>
     [HttpGet("route")]
     [EnableRateLimiting(AuthRateLimit.UserPolicy)]
+    [ProducesResponseType(typeof(DriverRouteResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public Task<DriverRouteResponse> GetRoute([FromQuery] GetDriverRouteQuery query, CancellationToken cancellationToken) =>
         Sender.Send(query, cancellationToken);
 
@@ -47,6 +52,8 @@ public sealed class DriverController(ICurrentUserService currentUser) : ApiContr
     /// an order in progress is not affected by going Offline.
     /// </summary>
     [HttpPatch("online-status")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SetOnlineStatus(SetOnlineStatusCommand command, CancellationToken cancellationToken)
     {
         await Sender.Send(command, cancellationToken);
@@ -58,6 +65,9 @@ public sealed class DriverController(ICurrentUserService currentUser) : ApiContr
     /// 204 also when an inaccurate point is dropped (B19); 422 MOCK_LOCATION (B20); 400 when recordedAt is out of range (B21).
     /// </summary>
     [HttpPost("location")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateLocation(UpdateDriverLocationRequest request, CancellationToken cancellationToken)
     {
         var userId = currentUser.UserId ?? throw new UnauthorizedException();

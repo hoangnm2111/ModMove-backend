@@ -53,7 +53,8 @@ internal static class DemoOperationsSeeder
         var inc2 = await EnsureIncidentAsync(db, i2, customer.Id, IncidentType.DamagedCargo,
             "Khách thấy hàng bị móp khi tài xế bốc lên xe.", null, null,
             incident => incident.StartHandling(dispatcher.Id), ct);
-        await EnsureIncidentRefundAsync(db, i2, inc2, "Yêu cầu bồi thường phần vỏ thùng bị móp khi bốc xếp.", 100_000m, ct);
+        await EnsureIncidentRefundAsync(db, i2, inc2, "Yêu cầu bồi thường phần vỏ thùng bị móp khi bốc xếp.", 100_000m,
+            refund => refund.RequestDriverInfo(driverUser.Id, "Vui lòng gửi ảnh thùng hàng lúc xếp lên xe để đối chiếu."), ct);
 
         var i3 = await EnsureOrderAsync(db, people, vehicleType, "MMDEMO003", OrderStatus.InTransit, PaymentMethod.Cash, 150_000m, now, ct);
         await EnsureIncidentAsync(db, i3, driverUser.Id, IncidentType.Accident,
@@ -93,7 +94,12 @@ internal static class DemoOperationsSeeder
 
         var c4 = await EnsureOrderAsync(db, people, vehicleType, "MMDEMO009", OrderStatus.Delivered, PaymentMethod.PayOS, 320_000m, now, ct);
         await EnsureComplaintAsync(db, c4, "Hàng bị ướt do xe không che bạt.", 320_000m, "DAMAGED_CARGO",
-            refund => refund.Propose(160_000m, "Ảnh giao hàng cho thấy bạt che chưa kín, đề xuất hoàn 50%.", dispatcher.Id), ct);
+            refund =>
+            {
+                refund.RequestDriverInfo(driverUser.Id, "Vui lòng giải trình tình trạng bạt che thùng xe lúc trời mưa.");
+                refund.ReplyByDriver(driverUser.Id, "Mưa tạt ngang lúc dừng đèn đỏ, tôi đã kéo kín lại bạt ngay sau đó.", [Photo]);
+                refund.Propose(160_000m, "Ảnh giao hàng cho thấy bạt che chưa kín, đề xuất hoàn 50%.", dispatcher.Id);
+            }, ct);
 
         var c5 = await EnsureOrderAsync(db, people, vehicleType, "MMDEMO010", OrderStatus.Completed, PaymentMethod.PayOS, 210_000m, now, ct);
         await EnsureComplaintAsync(db, c5, "Tài xế thái độ không tốt, yêu cầu hoàn tiền.", 210_000m, "SERVICE_ATTITUDE",
@@ -251,12 +257,22 @@ internal static class DemoOperationsSeeder
 
     private static async Task EnsureIncidentRefundAsync(
         ApplicationDbContext db, ShippingOrder order, InTransitIncident incident, string reason, decimal requestedAmount,
-        CancellationToken ct)
+        Action<Refund> advance, CancellationToken ct)
     {
-        if (await db.Set<Refund>().AnyAsync(r => r.IncidentId == incident.Id && r.SourceType == RefundSourceType.Incident, ct))
+        var existing = await db.Set<Refund>()
+            .FirstOrDefaultAsync(r => r.IncidentId == incident.Id && r.SourceType == RefundSourceType.Incident, ct);
+        if (existing is not null)
+        {
+            if (existing.RefundStatus == RefundStatus.Requested && existing.DriverInfoRequestNote is null)
+            {
+                advance(existing);
+                await db.SaveChangesAsync(ct);
+            }
             return;
+        }
 
         var refund = Refund.Request(order.Id, incident.Id, RefundSourceType.Incident, reason, [Photo], requestedAmount);
+        advance(refund);
         db.Add(refund);
         await db.SaveChangesAsync(ct);
     }

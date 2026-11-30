@@ -8,6 +8,8 @@ namespace ModMove.Application.Features.Incidents;
 /// <summary>Shared rules for Dispatcher incident handling and the point replacement drivers are measured from (DECISIONS 7.2, B5).</summary>
 internal static class IncidentHandlingRules
 {
+    /// <summary>in_transit_incidents.description and resolution_note: plain text, at most 1000 characters.</summary>
+    public const int MaxDescriptionLength = 1000;
     /// <summary>
     /// Refuses with 409 when another Dispatcher already took over the incident (<see cref="IncidentResolutionStatus.InProgress"/>).
     /// An <see cref="IncidentResolutionStatus.Open"/> incident can be taken or decided directly.

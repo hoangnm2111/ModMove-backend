@@ -7,7 +7,7 @@ internal sealed class ResolveIncidentContinueCommandValidator : AbstractValidato
     public ResolveIncidentContinueCommandValidator()
     {
         RuleFor(x => x.IncidentId).GreaterThan(0);
-        RuleFor(x => x.Reason).NotEmpty().MaximumLength(1000);
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(IncidentHandlingRules.MaxDescriptionLength);
     }
 }
 

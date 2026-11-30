@@ -10,7 +10,7 @@ internal sealed class ReportIncidentByDriverCommandValidator : AbstractValidator
     {
         RuleFor(x => x.OrderId).GreaterThan(0);
         RuleFor(x => x.IncidentType).IsInEnum();
-        RuleFor(x => x.Description).NotEmpty().MaximumLength(1000);
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(IncidentHandlingRules.MaxDescriptionLength);
         RuleFor(x => x.PhotoUrls)
             .Must(urls => urls is null || urls.Count <= BusinessRules.MaxRefundEvidencePhotos)
             .WithMessage($"At most {BusinessRules.MaxRefundEvidencePhotos} photos.")

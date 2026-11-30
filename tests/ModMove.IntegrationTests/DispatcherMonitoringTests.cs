@@ -370,5 +370,115 @@ public class DispatcherMonitoringTests
         Assert.Equal("Refund", res.Items[1].CaseKind);
         Assert.Equal(100_000m, res.Items[1].ProposedAmount);
     }
+
+    [Theory]
+    [InlineData(null, 1, 1, null)]
+    [InlineData(HandledCaseType.Incident, 1, 0, null)]
+    [InlineData(HandledCaseType.Complaint, 0, 1, "Complaint")]
+    [InlineData(HandledCaseType.IncidentRefund, 0, 1, "Incident")]
+    [InlineData(HandledCaseType.Refund, 0, 1, null)]
+    public async Task ListHandledCases_MapsEachFilterTab_ToExpectedUnionParameters(
+        HandledCaseType? filter, int expectedIncidents, int expectedRefunds, string? expectedSourceType)
+    {
+        var sql = new FakeSql();
+        sql.Results.Enqueue(ActiveAccountTable("Active"));
+
+        var emptyCases = new DataTable();
+        emptyCases.Columns.Add("CaseId", typeof(long));
+        sql.Results.Enqueue(emptyCases);
+
+        var res = await SenderWith(sql, userId: 88L).Send(new ListHandledCasesQuery(Type: filter, Page: 1, PageSize: 15));
+
+        Assert.Empty(res.Items);
+        Assert.Equal(0, res.TotalCount);
+        Assert.Equal(88L, sql.LastParameters["DispatcherId"]);
+        Assert.Equal(expectedIncidents, sql.LastParameters["IncludeIncidents"]);
+        Assert.Equal(expectedRefunds, sql.LastParameters["IncludeRefunds"]);
+        Assert.Equal(expectedSourceType ?? (object)DBNull.Value, sql.LastParameters["RefundSourceType"]);
+        Assert.Equal(15, sql.LastParameters["PageSize"]);
+        Assert.Equal(0, sql.LastParameters["Offset"]);
+    }
+
+    [Fact]
+    public async Task ListHandledCases_RejectsMissingUser_AndFallsBackToCountSql_OnEmptyLaterPage()
+    {
+        var missingUserSql = new FakeSql();
+        var emptyAccount = new DataTable();
+        emptyAccount.Columns.Add("AccountStatus", typeof(string));
+        missingUserSql.Results.Enqueue(emptyAccount);
+
+        await Assert.ThrowsAsync<UnauthorizedException>(() =>
+            SenderWith(missingUserSql, userId: 99L).Send(new ListHandledCasesQuery()));
+
+        var laterPageSql = new FakeSql();
+        laterPageSql.Results.Enqueue(ActiveAccountTable("Active"));
+
+        var emptyPage = new DataTable();
+        emptyPage.Columns.Add("CaseId", typeof(long));
+        laterPageSql.Results.Enqueue(emptyPage);
+        laterPageSql.Results.Enqueue(FakeSql.Row(("Count", 14)));
+
+        var paged = await SenderWith(laterPageSql, userId: 99L).Send(
+            new ListHandledCasesQuery(Type: HandledCaseType.Complaint, Page: 3, PageSize: 10));
+
+        Assert.Empty(paged.Items);
+        Assert.Equal(14, paged.TotalCount);
+        Assert.Equal(3, paged.PageNumber);
+        Assert.Equal(2, paged.TotalPages);
+        Assert.Equal("Complaint", laterPageSql.LastParameters["RefundSourceType"]);
+        Assert.StartsWith("SELECT COUNT(*)", laterPageSql.LastSql);
+    }
+
+    [Fact]
+    public async Task ListOrders_ComputesPayOsMatchingWarningBoundary_AtEightMinutesFromPaidAt()
+    {
+        var sql = new FakeSql();
+
+        var table = new DataTable();
+        table.Columns.Add("Id", typeof(long));
+        table.Columns.Add("OrderCode", typeof(string));
+        table.Columns.Add("OrderStatus", typeof(string));
+        table.Columns.Add("PaymentMethod", typeof(string));
+        table.Columns.Add("PaymentStatus", typeof(string));
+        table.Columns.Add("TotalFee", typeof(decimal));
+        table.Columns.Add("PickupAddress", typeof(string));
+        table.Columns.Add("DropoffAddress", typeof(string));
+        table.Columns.Add("CustomerName", typeof(string));
+        table.Columns.Add("CustomerPhone", typeof(string));
+        table.Columns.Add("DriverProfileId", typeof(long));
+        table.Columns.Add("DriverName", typeof(string));
+        table.Columns.Add("DriverPhone", typeof(string));
+        table.Columns.Add("LicensePlate", typeof(string));
+        table.Columns.Add("VehicleTypeName", typeof(string));
+        table.Columns.Add("ProofStatus", typeof(string));
+        table.Columns.Add("OpenIncidentId", typeof(long));
+        table.Columns.Add("CreatedAt", typeof(DateTime));
+        table.Columns.Add("PaidAt", typeof(DateTime));
+        table.Columns.Add("TotalCount", typeof(long));
+
+        // Paid exactly 8 minutes ago => warning threshold reached (DECISIONS 3.2)
+        table.Rows.Add(10L, "MM010", "Pending", "PayOS", "Paid", 180_000m, "A", "B", "Khách 10", "0901010101",
+            DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value, "Xe 500kg", DBNull.Value, DBNull.Value,
+            Now.AddMinutes(-20).UtcDateTime, Now.AddMinutes(-8).UtcDateTime, 3L);
+
+        // Created 20 minutes ago, but paid 7m59s ago => timer started at PaidAt, still below 8m threshold
+        table.Rows.Add(11L, "MM011", "Pending", "PayOS", "Paid", 180_000m, "A", "B", "Khách 11", "0901111222",
+            DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value, "Xe 500kg", DBNull.Value, DBNull.Value,
+            Now.AddMinutes(-20).UtcDateTime, Now.AddMinutes(-8).AddSeconds(1).UtcDateTime, 3L);
+
+        // Accepted Cash order created 15 minutes ago => no longer Pending, so warning is false
+        table.Rows.Add(12L, "MM012", "Accepted", "Cash", "Unpaid", 180_000m, "A", "B", "Khách 12", "0901212121",
+            6L, "Tài Xế 6", "0906666666", "29A-66666", "Xe 500kg", DBNull.Value, DBNull.Value,
+            Now.AddMinutes(-15).UtcDateTime, DBNull.Value, 3L);
+
+        sql.Results.Enqueue(table);
+
+        var res = await SenderWith(sql).Send(new ListDispatcherOrdersQuery(Status: OrderStatus.Pending));
+
+        Assert.Equal("Pending", sql.LastParameters["Status"]);
+        Assert.True(res.Items[0].MatchingTimeoutSoon);
+        Assert.False(res.Items[1].MatchingTimeoutSoon);
+        Assert.False(res.Items[2].MatchingTimeoutSoon);
+    }
 }
 

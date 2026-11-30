@@ -8,6 +8,6 @@ internal sealed class ReportIncidentByDispatcherCommandValidator : AbstractValid
     {
         RuleFor(x => x.OrderId).GreaterThan(0);
         RuleFor(x => x.IncidentType).IsInEnum();
-        RuleFor(x => x.Description).NotEmpty().MaximumLength(1000); // in_transit_incidents.description
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(IncidentHandlingRules.MaxDescriptionLength);
     }
 }
