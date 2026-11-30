@@ -114,7 +114,7 @@ Ai làm gì, ranh giới thư mục, thứ tự làm và checklist từng ngư�
 - [x] Thông báo cho **khách** khi xử lý xong sự cố (8.3): `NotifyCustomerAsync(order, CustomerEvent.IncidentResolved, ct, detail)`, `detail` nói rõ quyết định; đổi tài xế hoặc hủy đơn thì gọi thêm `PublishOrderStatusAsync` (B12). Đổi tài xế: gọi cho **cả tài xế cũ và tài xế mới**, vì tài xế không vào group đơn
 - [x] Hàng còn trên xe sau khi hủy: trả về hay giữ lại (2.6)
 - [x] Không làm màn hình yêu cầu hỗ trợ (2.9)
-- [ ] `CancelOrderByIncident` theo luật tổng hoàn (B9): khi hoàn 100%, xử lý mọi khoản hoàn đang mở của đơn (không chỉ của sự cố đang xử lý), từ chối nếu đơn đã có khoản được duyệt hoặc đã chi; tự đóng các sự cố đang mở khác của đơn
+- [x] `CancelOrderByIncident` theo luật tổng hoàn (B9): khi hoàn 100%, xử lý mọi khoản hoàn đang mở của đơn (không chỉ của sự cố đang xử lý), từ chối nếu đơn đã có khoản được duyệt hoặc đã chi; tự đóng các sự cố đang mở khác của đơn
 
 ## 7. Dịch vụ ngoài
 
