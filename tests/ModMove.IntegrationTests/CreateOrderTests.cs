@@ -270,6 +270,8 @@ public class CreateOrderTests
     public async Task Cash_order_broadcasts_NEW_MATCHING_ORDER_to_nearby_eligible_drivers_while_PayOS_waits_for_payment_8_3()
     {
         var app = App();
+        app.Settings.Add(PlatformSetting.Create(SettingKeys.MatchingRadiusKm, "5", TestApp.Start));
+        app.Settings.Add(PlatformSetting.Create(SettingKeys.CommissionRate, "0.10", TestApp.Start));
         var driverUser = User.Create("Tài Xế A", "0900000011", "drv@x.vn", "h:secret123", UserRole.Driver, emailVerified: true);
         driverUser.SetFcmToken("fcm-drv-cash");
         app.Users.Add(driverUser);

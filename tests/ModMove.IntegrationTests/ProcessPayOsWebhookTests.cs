@@ -89,6 +89,7 @@ public class ProcessPayOsWebhookTests
     {
         var s = Build();
         var order = AddOrder(s); // pickup at (21.0m, 105.8m), vehicleTypeId = 1
+        s.App.Settings.Add(PlatformSetting.Create(SettingKeys.MatchingRadiusKm, "5", Now));
 
         // Seed an online, approved driver within 5km with matching vehicleTypeId = 1
         var driverUser = User.Create("Tài Xế A", "0900000011", "drv@x.vn", "h", UserRole.Driver, emailVerified: true);
