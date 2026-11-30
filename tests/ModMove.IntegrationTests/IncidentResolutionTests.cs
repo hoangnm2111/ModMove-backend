@@ -682,5 +682,27 @@ public class IncidentResolutionTests
         Assert.Single(s.SentTo(s.Driver), n => n.Type == "INCIDENT_DECIDED");
         Assert.Single(s.SentTo(b), n => n.Type == "INCIDENT_DECIDED");
     }
+
+    [Theory]
+    [InlineData(CargoDisposition.ReturnToPickup, "Tài xế chở hàng về lại điểm lấy.")]
+    [InlineData(CargoDisposition.Keep, "Tài xế giữ hàng lại, chờ Điều phối viên liên hệ.")]
+    public async Task CancelOrderByIncident_says_what_happens_to_the_cargo_in_words_2_6(CargoDisposition disposition, string words)
+    {
+        var s = new DispatcherSetup();
+        var order = s.InTransit();
+        var incident = s.Incident(order);
+
+        await s.App.Sender.Send(new CancelOrderByIncidentCommand(incident.Id, "Xe hỏng", Refund: false, disposition));
+
+        var toDriver = Assert.Single(s.SentTo(s.Driver), n => n.Type == "INCIDENT_DECIDED");
+        var toCustomer = Assert.Single(s.SentTo(s.Customer), n => n.Type == "INCIDENT_RESOLVED");
+        foreach (var body in new[] { toDriver.Body, toCustomer.Body })
+        {
+            Assert.Contains(words, body);
+            Assert.DoesNotContain("[Cargo:", body);
+        }
+
+        Assert.Contains(disposition.ToString(), order.CancellationReason); // stored note unchanged
+    }
 }
 
