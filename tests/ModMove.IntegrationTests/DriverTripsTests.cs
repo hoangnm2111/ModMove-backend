@@ -496,6 +496,83 @@ public class DriverTripsTests
         Assert.Equal(FakeFileStorage.MixedPhotosViewed, Assert.Single(detail.Incidents).PhotoUrls);
     }
 
+    private static List<string> ReassignedAcceptedOrder(Setup s, DataTable handover, DataTable vehicleLog)
+    {
+        var executed = new List<string>();
+        s.App.Sql.CustomQuery = (sql, _) =>
+        {
+            executed.Add(sql);
+            return sql.Contains("resolution_decision = 'ReassignDriver'") ? handover
+                : sql.Contains("FROM driver_location_logs") ? vehicleLog
+                : sql.Contains("FROM proof_of_deliveries") ? FakeSql.Row(("ProofStatus", "Verified"))
+                : sql.Contains("FROM cargo_details") ? FakeSql.Row(("Quantity", 1))
+                : sql.Contains("FROM order_status_histories") || sql.Contains("FROM in_transit_incidents") ? new DataTable()
+                : sql.Contains("FROM users") ? DriverContextTable(s.Profile.Id)
+                : FakeSql.Row(("Id", 1L), ("OrderStatus", "Accepted"));
+        };
+        return executed;
+    }
+
+    [Theory]
+    [InlineData("Customer")]
+    [InlineData("Dispatcher")]
+    public async Task Handover_after_a_customer_or_dispatcher_incident_is_the_old_vehicles_last_logged_gps_7_2(string reporterRole)
+    {
+        var s = new Setup();
+        var handover = reporterRole == "Customer"
+            ? FakeSql.Row(
+                ("ReporterRole", reporterRole),
+                ("ResolvedAt", TestApp.Start.UtcDateTime),
+                ("Latitude", 10.7769m),
+                ("Longitude", 106.7009m))
+            : FakeSql.Row(
+                ("ReporterRole", reporterRole),
+                ("ResolvedAt", TestApp.Start.UtcDateTime));
+        var vehicleLog = FakeSql.Row(("Latitude", 21.07m), ("Longitude", 105.87m));
+
+        ReassignedAcceptedOrder(s, handover, vehicleLog);
+
+        var detail = await s.App.Sender.Send(new GetDriverTripDetailQuery(1));
+
+        Assert.Equal(new GeoPoint(21.07m, 105.87m), detail.HandoverPoint);
+    }
+
+    [Fact]
+    public async Task Handover_is_null_when_the_old_vehicle_logged_no_gps_7_2()
+    {
+        var s = new Setup();
+        var handover = FakeSql.Row(
+            ("ReporterRole", "Customer"),
+            ("ResolvedAt", TestApp.Start.UtcDateTime),
+            ("Latitude", 10.7769m),
+            ("Longitude", 106.7009m));
+        var emptyVehicleLog = new DataTable();
+        emptyVehicleLog.Columns.Add("Latitude", typeof(decimal));
+
+        ReassignedAcceptedOrder(s, handover, emptyVehicleLog);
+
+        var detail = await s.App.Sender.Send(new GetDriverTripDetailQuery(1));
+
+        Assert.Null(detail.HandoverPoint);
+    }
+
+    [Fact]
+    public async Task Handover_after_a_driver_incident_is_the_incident_point_and_reads_no_gps_log_7_2()
+    {
+        var s = new Setup();
+        var handover = FakeSql.Row(
+            ("ReporterRole", "Driver"),
+            ("Latitude", 10.8012m),
+            ("Longitude", 106.7415m));
+
+        var executed = ReassignedAcceptedOrder(s, handover, new DataTable());
+
+        var detail = await s.App.Sender.Send(new GetDriverTripDetailQuery(1));
+
+        Assert.Equal(new GeoPoint(10.8012m, 106.7415m), detail.HandoverPoint);
+        Assert.DoesNotContain(executed, sql => sql.Contains("FROM driver_location_logs"));
+    }
+
     private static DataTable DriverContextTable(long driverProfileId)
     {
         var dt = new DataTable();

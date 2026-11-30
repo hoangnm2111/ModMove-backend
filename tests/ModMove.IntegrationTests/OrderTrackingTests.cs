@@ -47,8 +47,8 @@ public class OrderTrackingTests
         /// <summary>Where the incident behind a mid-trip reassignment happened; null = no such reassignment.</summary>
         public (decimal? Latitude, decimal? Longitude)? Handover { get; set; }
 
-        /// <summary>The customer reported the incident behind the reassignment, so its point is not the vehicle's.</summary>
-        public bool HandoverByCustomer { get; set; }
+        /// <summary>Role of the user who reported the incident behind the reassignment.</summary>
+        public string HandoverReporter { get; set; } = "Driver";
 
         /// <summary>The last GPS point the previous driver logged on the order before the reassignment; null = none.</summary>
         public (decimal Latitude, decimal Longitude)? VehicleLog { get; set; }
@@ -66,7 +66,7 @@ public class OrderTrackingTests
                 {
                     var handover = Table(
                         ("Latitude", typeof(decimal), Handover?.Latitude), ("Longitude", typeof(decimal), Handover?.Longitude),
-                        ("ReporterRole", typeof(string), HandoverByCustomer ? "Customer" : "Driver"),
+                        ("ReporterRole", typeof(string), HandoverReporter),
                         ("ResolvedAt", typeof(DateTime), SeenAt));
                     if (Handover is null)
                         handover.Rows.Clear();
@@ -147,7 +147,7 @@ public class OrderTrackingTests
     public async Task After_a_reassignment_on_a_customer_incident_the_eta_runs_to_the_vehicles_last_gps_7_2()
     {
         // The customer reported from Ho Chi Minh City; the old vehicle last logged its GPS in Ha Noi.
-        var db = new Db { OrderStatus = "Accepted", Handover = (10.7769m, 106.7009m), HandoverByCustomer = true, VehicleLog = (21.07m, 105.87m) };
+        var db = new Db { OrderStatus = "Accepted", Handover = (10.7769m, 106.7009m), HandoverReporter = "Customer", VehicleLog = (21.07m, 105.87m) };
 
         var tracking = await db.Sender().Send(new GetOrderTrackingQuery(1));
 
@@ -159,9 +159,21 @@ public class OrderTrackingTests
     }
 
     [Fact]
+    public async Task After_a_reassignment_on_a_dispatcher_incident_the_eta_runs_to_the_vehicles_last_gps_7_2()
+    {
+        // Q6b: a Dispatcher's incident carries no point.
+        var db = new Db { OrderStatus = "Accepted", Handover = (null, null), HandoverReporter = "Dispatcher", VehicleLog = (21.07m, 105.87m) };
+
+        var tracking = await db.Sender().Send(new GetOrderTrackingQuery(1));
+
+        Assert.Equal(("Handover", 14), (tracking.Eta!.Target, tracking.Eta.DurationMinutes));
+        Assert.Equal(new GeoPoint(21.07m, 105.87m), Assert.Single(db.Maps.Routes).To);
+    }
+
+    [Fact]
     public async Task Customer_incident_without_a_logged_vehicle_position_has_no_eta_7_2()
     {
-        var db = new Db { OrderStatus = "Accepted", Handover = (10.7769m, 106.7009m), HandoverByCustomer = true };
+        var db = new Db { OrderStatus = "Accepted", Handover = (10.7769m, 106.7009m), HandoverReporter = "Customer" };
 
         var tracking = await db.Sender().Send(new GetOrderTrackingQuery(1));
 
