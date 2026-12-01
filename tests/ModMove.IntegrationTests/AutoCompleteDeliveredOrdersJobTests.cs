@@ -183,6 +183,24 @@ public class AutoCompleteDeliveredOrdersJobTests
         Assert.Equal(1, app.UnitOfWork.Saves);
     }
 
+    [Fact]
+    public async Task Completes_order_right_after_complaint_closes_even_before_24_hours_7_3()
+    {
+        var (app, customer, driver, profile, wallet) = CreateSetup();
+        var order = AddDeliveredOrder(
+            app, customer.Id, profile.Id, driver.Id, "MM20261019005", PaymentMethod.PayOS, deliveredAt: Now.AddHours(-3));
+        var complaint = order.FileComplaint(customer.Id, "Hàng hư hỏng", null, 50_000m, Now.AddHours(-2));
+        app.Refunds.Add(complaint);
+
+        Assert.Equal(0, await app.Sender.Send(new AutoCompleteDeliveredOrdersCommand())); // still open: held
+
+        complaint.RejectRefund(adminId: 99L, Now);
+
+        Assert.Equal(1, await app.Sender.Send(new AutoCompleteDeliveredOrdersCommand())); // closed: completes at 3h
+        Assert.Equal(OrderStatus.Completed, order.OrderStatus);
+        Assert.Equal(162_000m, wallet.EarningsBalance);
+    }
+
     private sealed class SingleTickSender : ISender
     {
         private readonly TaskCompletionSource<object> _sent = new(TaskCreationOptions.RunContinuationsAsynchronously);

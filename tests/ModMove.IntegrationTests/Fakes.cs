@@ -196,6 +196,10 @@ internal sealed class InMemoryRefunds : IRefundRepository
         Task.FromResult(Items.Any(r => r.OrderId == orderId && r.SourceType == RefundSourceType.Complaint
             && r.RefundStatus is RefundStatus.Requested or RefundStatus.Approved));
 
+    public Task<bool> HasClosedComplaintAsync(long orderId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Items.Any(r => r.OrderId == orderId && r.SourceType == RefundSourceType.Complaint
+            && r.RefundStatus is not (RefundStatus.Requested or RefundStatus.Approved)));
+
     public Task<bool> HasOpenRefundForIncidentAsync(long incidentId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Items.Any(r => r.IncidentId == incidentId && r.RefundStatus is RefundStatus.Requested or RefundStatus.Approved));
 

@@ -10,6 +10,9 @@ public interface IRefundRepository : IRepository<Refund>
     /// </summary>
     Task<bool> HasOpenComplaintAsync(long orderId, CancellationToken cancellationToken = default);
 
+    /// <summary>DECISIONS 7.3: the order has a complaint that is no longer open (Rejected, Processed, Failed or Withdrawn).</summary>
+    Task<bool> HasClosedComplaintAsync(long orderId, CancellationToken cancellationToken = default);
+
     /// <summary>DECISIONS B9: one open refund per incident (Requested or Approved).</summary>
     Task<bool> HasOpenRefundForIncidentAsync(long incidentId, CancellationToken cancellationToken = default);
 
