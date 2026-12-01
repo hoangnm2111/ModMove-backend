@@ -3,7 +3,10 @@ using ModMove.Application.Common.Messaging;
 
 namespace ModMove.Application.Features.Trips.Queries.GetDriverTripDetail;
 
-/// <summary>UC-DRV-11, 14, 15, 19: full trip detail for an order assigned to the signed-in driver.</summary>
+/// <summary>
+/// UC-DRV-11, 14, 15, 19: full trip detail for an order assigned to the signed-in driver, or for one the Dispatcher
+/// gave to another driver, read up to that reassignment (<see cref="DriverTripDetailResponse.ReassignedAway"/>, 7.2).
+/// </summary>
 public sealed record GetDriverTripDetailQuery(long OrderId) : IQuery<DriverTripDetailResponse>;
 
 /// <summary>UC-DRV-11: returns the driver's currently running trip (Accepted..InTransit), or null when idle.</summary>
@@ -53,7 +56,11 @@ public sealed record DriverTripDetailResponse(
     string? SenderName = null,
     string? SenderPhone = null,
     string? PickupNote = null,
-    string? DropoffNote = null);
+    string? DropoffNote = null,
+    // DECISIONS 7.2, GB-37: the trip now belongs to another driver. Everything after ReassignedAt is left out:
+    // OrderStatus is the status at the reassignment, no earnings, phones, proof, rating or later history.
+    bool ReassignedAway = false,
+    DateTimeOffset? ReassignedAt = null);
 
 public sealed record DriverTripCargoResponse(
     string CargoType,

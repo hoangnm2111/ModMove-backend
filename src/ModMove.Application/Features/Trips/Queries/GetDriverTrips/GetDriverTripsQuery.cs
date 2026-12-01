@@ -6,7 +6,8 @@ using ModMove.Domain.Enums;
 namespace ModMove.Application.Features.Trips.Queries.GetDriverTrips;
 
 /// <summary>
-/// UC-DRV-11: the signed-in driver's assigned trips (active and history), newest first.
+/// UC-DRV-11: the signed-in driver's assigned trips (active and history), newest first. The All and History views
+/// also list trips the Dispatcher gave to another driver (<see cref="DriverTripSummaryResponse.ReassignedAway"/>, 7.2).
 /// </summary>
 public sealed record GetDriverTripsQuery(
     int Page = 1,
@@ -39,5 +40,9 @@ public sealed record DriverTripSummaryResponse(
     string ReceiverPhone,
     DateTimeOffset CreatedAt,
     DateTimeOffset? DeliveredAt,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    // DECISIONS 7.2, GB-37: the trip now belongs to another driver. OrderStatus is the status at the reassignment;
+    // earnings are 0 and the contact phones are blank.
+    bool ReassignedAway = false,
+    DateTimeOffset? ReassignedAt = null);
 

@@ -573,6 +573,179 @@ public class DriverTripsTests
         Assert.DoesNotContain(executed, sql => sql.Contains("FROM driver_location_logs"));
     }
 
+    private static DataTable FormerTripListTable(DateTime reassignedAt)
+    {
+        var table = FakeSql.Row(
+            ("Id", 77L),
+            ("OrderCode", "MM20261108077"),
+            ("OrderStatus", "Completed"),
+            ("TotalFee", 300_000m),
+            ("CommissionAmount", 30_000m),
+            ("PaymentMethod", "Cash"),
+            ("PaymentStatus", "Paid"),
+            ("CustomerName", "Lê Thị Khách"),
+            ("CustomerPhone", "0909000001"),
+            ("ReceiverName", "Người Nhận"),
+            ("ReceiverPhone", "0988777666"),
+            ("CreatedAt", TestApp.Start.UtcDateTime),
+            ("DeliveredAt", reassignedAt.AddHours(1)),
+            ("CompletedAt", reassignedAt.AddHours(2)),
+            ("ReassignedAt", reassignedAt),
+            ("StatusBeforeReassign", "InTransit"));
+        return table;
+    }
+
+    [Fact]
+    public async Task A_trip_reassigned_to_another_driver_stays_in_the_old_drivers_history_without_earnings_7_2()
+    {
+        var s = new Setup();
+        var reassignedAt = TestApp.Start.UtcDateTime.AddMinutes(30);
+        s.App.Sql.Results.Enqueue(DriverContextTable(s.Profile.Id));
+        s.App.Sql.ScalarResult = 1;
+        s.App.Sql.Results.Enqueue(FormerTripListTable(reassignedAt));
+
+        var list = await s.App.Sender.Send(new GetDriverTripsQuery());
+
+        var trip = Assert.Single(list.Items);
+        Assert.True(trip.ReassignedAway);
+        Assert.Equal(reassignedAt, trip.ReassignedAt!.Value.UtcDateTime);
+        Assert.Equal("InTransit", trip.OrderStatus); // last status the old driver saw, not the new driver's progress
+        Assert.Equal((0m, 0m), (trip.CommissionAmount, trip.DriverEarning)); // GB-37: the new driver earns the trip
+        Assert.Equal(("", ""), (trip.CustomerPhone, trip.ReceiverPhone));
+        Assert.Null(trip.DeliveredAt);
+        Assert.Null(trip.CompletedAt);
+        Assert.Equal(true, s.App.Sql.LastParameters["IncludeFormer"]);
+        Assert.Equal(s.Driver.Id, s.App.Sql.LastParameters["DriverUserId"]);
+        Assert.Contains("changed_by_user_id = @DriverUserId", s.App.Sql.LastSql);
+    }
+
+    [Theory]
+    [InlineData(OrderView.Active, null, false)]
+    [InlineData(OrderView.Completed, null, false)]
+    [InlineData(OrderView.Cancelled, null, false)]
+    [InlineData(OrderView.History, null, true)]
+    [InlineData(OrderView.All, OrderStatus.Completed, false)]
+    public async Task Reassigned_trips_show_only_in_the_all_and_history_views_7_2(OrderView view, OrderStatus? status, bool included)
+    {
+        var s = new Setup();
+        s.App.Sql.Results.Enqueue(DriverContextTable(s.Profile.Id));
+        s.App.Sql.ScalarResult = 0;
+
+        await s.App.Sender.Send(new GetDriverTripsQuery(View: view, Status: status));
+
+        Assert.Equal(included, s.App.Sql.LastParameters["IncludeFormer"]);
+    }
+
+    [Fact]
+    public async Task The_old_driver_sees_a_reassigned_trip_up_to_the_reassignment_only_7_2()
+    {
+        var s = new Setup();
+        var start = TestApp.Start.UtcDateTime;
+        var reassignedAt = start.AddMinutes(30);
+        s.App.Sql.CustomQuery = (sql, _) =>
+        {
+            if (sql.Contains("FROM users"))
+                return DriverContextTable(s.Profile.Id);
+            if (sql.Contains("FROM cargo_details"))
+                return FakeSql.Row(("Quantity", 1), ("PhotoUrls", "[]"));
+            if (sql.Contains("FROM proof_of_deliveries"))
+                return FakeSql.Row(("PickupPhotoUrls", "[\"https://res.cloudinary.com/demo/new-driver.jpg\"]"), ("ProofStatus", "Verified"));
+            if (sql.Contains("FROM shipping_orders") && !sql.Contains("AS ReassignedAt"))
+                return new DataTable(); // no longer the driver's own order
+            if (sql.Contains("FROM order_status_histories") && !sql.Contains("FROM shipping_orders"))
+            {
+                var history = new DataTable();
+                history.Columns.Add("ToStatus", typeof(string));
+                history.Columns.Add("ChangedByRole", typeof(string));
+                history.Columns.Add("ChangedAt", typeof(DateTime));
+                history.Rows.Add("Accepted", "Driver", start);
+                history.Rows.Add("Accepted", "Dispatcher", reassignedAt);
+                history.Rows.Add("Arrived", "Driver", reassignedAt.AddMinutes(10));
+                history.Rows.Add("Completed", "System", reassignedAt.AddHours(2));
+                return history;
+            }
+            if (sql.Contains("FROM in_transit_incidents"))
+            {
+                var incidents = new DataTable();
+                incidents.Columns.Add("Id", typeof(long));
+                incidents.Columns.Add("Description", typeof(string));
+                incidents.Columns.Add("ReportedBy", typeof(long));
+                incidents.Columns.Add("CreatedAt", typeof(DateTime));
+                incidents.Rows.Add(2L, "Khách phàn nàn tài xế mới", s.Customer.Id, reassignedAt.AddMinutes(20));
+                incidents.Rows.Add(1L, "Xe hỏng", s.Driver.Id, start.AddMinutes(20));
+                return incidents;
+            }
+            return FakeSql.Row(
+                ("Id", 1L),
+                ("OrderStatus", "Completed"),
+                ("TotalFee", 300_000m),
+                ("CommissionAmount", 30_000m),
+                ("PaymentMethod", "Cash"),
+                ("PaymentStatus", "Unpaid"),
+                ("CustomerName", "Lê Thị Khách"),
+                ("CustomerPhone", "0909000001"),
+                ("ReceiverPhone", "0988777666"),
+                ("SenderPhone", "0987654321"),
+                ("DeliveredAt", reassignedAt.AddHours(1)),
+                ("CompletedAt", reassignedAt.AddHours(2)),
+                ("RatingStars", 5),
+                ("RatedAt", reassignedAt.AddHours(3)),
+                ("ReassignedAt", reassignedAt),
+                ("StatusBeforeReassign", "InTransit"));
+        };
+
+        var detail = await s.App.Sender.Send(new GetDriverTripDetailQuery(1));
+
+        Assert.True(detail.ReassignedAway);
+        Assert.Equal(reassignedAt, detail.ReassignedAt!.Value.UtcDateTime);
+        Assert.Equal("InTransit", detail.OrderStatus);
+        Assert.Equal(["Accepted", "Accepted"], detail.StatusHistories.Select(h => h.ToStatus));
+        Assert.Equal(1L, Assert.Single(detail.Incidents).Id);
+        Assert.Equal(("", "", null), (detail.CustomerPhone, detail.ReceiverPhone, detail.SenderPhone));
+        Assert.Equal((0m, 0m, 0m), (detail.CommissionAmount, detail.DriverEarning, detail.CashToCollect));
+        Assert.Null(detail.Proof);
+        Assert.Null(detail.HandoverPoint);
+        Assert.Null(detail.Rating);
+        Assert.Null(detail.DeliveredAt);
+        Assert.Null(detail.CompletedAt);
+    }
+
+    [Fact]
+    public async Task The_current_drivers_trip_is_not_marked_reassigned_7_2()
+    {
+        var s = new Setup();
+        s.App.Sql.CustomQuery = (sql, _) =>
+            sql.Contains("FROM users") ? DriverContextTable(s.Profile.Id)
+            : sql.Contains("FROM cargo_details") ? FakeSql.Row(("Quantity", 1))
+            : sql.Contains("FROM proof_of_deliveries") || sql.Contains("FROM in_transit_incidents")
+              || sql.Contains("FROM order_status_histories") && !sql.Contains("FROM shipping_orders") ? new DataTable()
+            : FakeSql.Row(("Id", 1L), ("OrderStatus", "InTransit"), ("CustomerPhone", "0909000001"));
+
+        var detail = await s.App.Sender.Send(new GetDriverTripDetailQuery(1));
+
+        Assert.False(detail.ReassignedAway);
+        Assert.Null(detail.ReassignedAt);
+        Assert.Equal("0909000001", detail.CustomerPhone);
+    }
+
+    [Fact]
+    public async Task A_trip_the_driver_never_worked_on_is_still_not_found()
+    {
+        var s = new Setup();
+        var queries = new List<string>();
+        s.App.Sql.CustomQuery = (sql, _) =>
+        {
+            queries.Add(sql);
+            return sql.Contains("FROM users") ? DriverContextTable(s.Profile.Id) : new DataTable();
+        };
+
+        await Assert.ThrowsAsync<NotFoundException>(() => s.App.Sender.Send(new GetDriverTripDetailQuery(999)));
+
+        var formerLookup = Assert.Single(queries, q => q.Contains("AS ReassignedAt"));
+        Assert.Contains("changed_by_user_id = @DriverUserId", formerLookup);
+        Assert.Equal(s.Driver.Id, s.App.Sql.LastParameters["DriverUserId"]);
+    }
+
     private static DataTable DriverContextTable(long driverProfileId)
     {
         var dt = new DataTable();

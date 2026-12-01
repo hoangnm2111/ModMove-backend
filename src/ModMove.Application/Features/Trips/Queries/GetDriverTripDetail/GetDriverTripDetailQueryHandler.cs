@@ -71,7 +71,7 @@ internal sealed class GetActiveDriverTripQueryHandler(
 
 internal static class DriverTripDetailReader
 {
-    private const string OrderSql = """
+    private const string OrderSelectSql = """
         SELECT o.id AS Id,
                o.order_code AS OrderCode,
                o.order_status AS OrderStatus,
@@ -111,11 +111,27 @@ internal static class DriverTripDetailReader
                r.rating_stars AS RatingStars,
                r.review_comment AS ReviewComment,
                r.created_at AS RatedAt
+        """;
+
+    private const string OrderFromSql = """
         FROM shipping_orders o
         JOIN vehicle_types vt ON vt.id = o.vehicle_type_id
         JOIN users cu ON cu.id = o.customer_id
         LEFT JOIN ratings r ON r.order_id = o.id
+        """;
+
+    private const string OrderSql = $"""
+        {OrderSelectSql}
+        {OrderFromSql}
         WHERE o.id = @OrderId AND o.driver_profile_id = @DriverProfileId
+        """;
+
+    // DECISIONS 7.2: read only when the order is not the driver's own, so the usual path stays one simple query.
+    private const string FormerOrderSql = $"""
+        {OrderSelectSql},
+               {FormerTrip.ColumnsSql}
+        {OrderFromSql}
+        WHERE o.id = @OrderId AND {FormerTrip.ConditionSql}
         """;
 
     private const string CargoSql = """
@@ -187,11 +203,18 @@ internal static class DriverTripDetailReader
         IFileStorage storage,
         CancellationToken cancellationToken)
     {
-        var parameters = new { OrderId = orderId, DriverProfileId = driverProfileId };
+        var parameters = new { OrderId = orderId, DriverProfileId = driverProfileId, DriverUserId = driverUserId };
         var o = await connection.QuerySingleOrDefaultAsync<OrderRow>(
             new CommandDefinition(OrderSql, parameters, cancellationToken: cancellationToken));
+        DateTime? reassignedAt = null;
         if (o is null)
-            return null;
+        {
+            o = await connection.QuerySingleOrDefaultAsync<OrderRow>(
+                new CommandDefinition(FormerOrderSql, parameters, cancellationToken: cancellationToken));
+            if (o?.ReassignedAt is not { } at)
+                return null;
+            reassignedAt = at;
+        }
 
         using var grid = await connection.QueryMultipleAsync(
             new CommandDefinition(DetailBatchSql, parameters, cancellationToken: cancellationToken));
@@ -199,6 +222,9 @@ internal static class DriverTripDetailReader
         var p = await grid.ReadSingleOrDefaultAsync<ProofRow>();
         var history = (await grid.ReadAsync<HistoryRow>()).ToList();
         var incidents = (await grid.ReadAsync<IncidentRow>()).ToList();
+
+        if (reassignedAt is { } cutoff)
+            return Former(o, c, history, incidents, cutoff, driverUserId, storage);
 
         // DECISIONS 7.2: handover point for the replacement driver, using the same rule as customer tracking.
         GeoPoint? handoverPoint = null;
@@ -250,16 +276,7 @@ internal static class DriverTripDetailReader
             SqlHelpers.ToUtc(o.DeliveredAt),
             SqlHelpers.ToUtc(o.CompletedAt),
             o.CancellationReason,
-            new DriverTripCargoResponse(
-                c.CargoType,
-                c.CargoTypeName,
-                c.Quantity,
-                c.WeightKg,
-                c.LengthCm,
-                c.WidthCm,
-                c.HeightCm,
-                SqlHelpers.ParseJsonList(c.PhotoUrls).Select(storage.CreateViewUrl).ToList(),
-                c.SpecialNotes),
+            Cargo(c, storage),
             p is null
                 ? null
                 : new DriverTripProofResponse(
@@ -270,20 +287,8 @@ internal static class DriverTripDetailReader
                     p.RejectionReason,
                     p.DeliveryPhotoUrl is null ? null : storage.CreateViewUrl(p.DeliveryPhotoUrl),
                     SqlHelpers.ToUtc(p.DeliveryCompletionTime)),
-            history.Select(h => new DriverTripHistoryResponse(
-                h.FromStatus, h.ToStatus, h.ChangedByRole, h.Note, SqlHelpers.ToUtc(h.ChangedAt))).ToList(),
-            incidents.Select(i => new DriverTripIncidentResponse(
-                i.Id,
-                i.IncidentType,
-                // DECISIONS 8.3: if the customer reported the incident, their words may be about the driver; show generic text.
-                i.ReportedBy == driverUserId ? i.Description : "Có sự cố trên đơn này, Điều phối viên đang xử lý.",
-                i.ReportedBy == driverUserId ? SqlHelpers.ParseJsonList(i.PhotoUrls).Select(storage.CreateViewUrl).ToList() : [],
-                i.ReportedBy == driverUserId,
-                i.ResolutionStatus,
-                i.ResolutionDecision,
-                i.ResolutionNote,
-                SqlHelpers.ToUtc(i.CreatedAt),
-                SqlHelpers.ToUtc(i.ResolvedAt))).ToList(),
+            history.Select(History).ToList(),
+            incidents.Select(i => Incident(i, driverUserId, storage)).ToList(),
             o.RatingStars is { } stars && o.RatedAt is { } ratedAt
                 ? new DriverTripRatingResponse(stars, o.ReviewComment, SqlHelpers.ToUtc(ratedAt))
                 : null,
@@ -292,6 +297,93 @@ internal static class DriverTripDetailReader
             o.PickupNote,
             o.DropoffNote);
     }
+
+    /// <summary>
+    /// DECISIONS 7.2, GB-37: a trip the Dispatcher gave to another driver, as it stood at the reassignment. Nothing
+    /// that happened later is shown (status, history, incidents, proof, delivery, rating), the old driver earns
+    /// nothing, and the customer, receiver and sender phones are hidden because the trip is no longer theirs.
+    /// </summary>
+    private static DriverTripDetailResponse Former(
+        OrderRow o,
+        CargoRow c,
+        IEnumerable<HistoryRow> history,
+        IEnumerable<IncidentRow> incidents,
+        DateTime reassignedAt,
+        long driverUserId,
+        IFileStorage storage) => new(
+        o.Id,
+        o.OrderCode,
+        o.StatusBeforeReassign ?? o.OrderStatus,
+        o.PickupAddress,
+        o.PickupLatitude,
+        o.PickupLongitude,
+        o.DropoffAddress,
+        o.DropoffLatitude,
+        o.DropoffLongitude,
+        HandoverPoint: null,
+        o.VehicleTypeName,
+        o.EstimatedDistanceKm,
+        o.EstimatedDurationMin,
+        o.HasLoadingService,
+        o.CustomerName,
+        CustomerPhone: "",
+        o.ReceiverName,
+        ReceiverPhone: "",
+        o.DistanceFee,
+        o.ServiceFee,
+        o.DiscountAmount,
+        o.TotalFee,
+        CommissionRate: 0m,
+        CommissionAmount: 0m,
+        DriverEarning: 0m,
+        o.PaymentMethod,
+        o.PayerRole,
+        o.PaymentStatus,
+        CashToCollect: 0m,
+        SqlHelpers.ToUtc(o.CreatedAt),
+        SqlHelpers.ToUtc(o.AcceptedAt),
+        SqlHelpers.ToUtc(o.PaidAt),
+        DeliveredAt: null,
+        CompletedAt: null,
+        CancellationReason: null,
+        Cargo(c, storage),
+        Proof: null,
+        history.Where(h => h.ChangedAt <= reassignedAt).Select(History).ToList(),
+        incidents.Where(i => i.CreatedAt <= reassignedAt).Select(i => Incident(i, driverUserId, storage)).ToList(),
+        Rating: null,
+        o.SenderName,
+        SenderPhone: null,
+        o.PickupNote,
+        o.DropoffNote,
+        ReassignedAway: true,
+        ReassignedAt: SqlHelpers.ToUtc(reassignedAt));
+
+    private static DriverTripCargoResponse Cargo(CargoRow c, IFileStorage storage) => new(
+        c.CargoType,
+        c.CargoTypeName,
+        c.Quantity,
+        c.WeightKg,
+        c.LengthCm,
+        c.WidthCm,
+        c.HeightCm,
+        SqlHelpers.ParseJsonList(c.PhotoUrls).Select(storage.CreateViewUrl).ToList(),
+        c.SpecialNotes);
+
+    private static DriverTripHistoryResponse History(HistoryRow h) =>
+        new(h.FromStatus, h.ToStatus, h.ChangedByRole, h.Note, SqlHelpers.ToUtc(h.ChangedAt));
+
+    private static DriverTripIncidentResponse Incident(IncidentRow i, long driverUserId, IFileStorage storage) => new(
+        i.Id,
+        i.IncidentType,
+        // DECISIONS 8.3: if the customer reported the incident, their words may be about the driver; show generic text.
+        i.ReportedBy == driverUserId ? i.Description : "Có sự cố trên đơn này, Điều phối viên đang xử lý.",
+        i.ReportedBy == driverUserId ? SqlHelpers.ParseJsonList(i.PhotoUrls).Select(storage.CreateViewUrl).ToList() : [],
+        i.ReportedBy == driverUserId,
+        i.ResolutionStatus,
+        i.ResolutionDecision,
+        i.ResolutionNote,
+        SqlHelpers.ToUtc(i.CreatedAt),
+        SqlHelpers.ToUtc(i.ResolvedAt));
 
     private sealed class OrderRow
     {
@@ -334,6 +426,8 @@ internal static class DriverTripDetailReader
         public int? RatingStars { get; init; }
         public string? ReviewComment { get; init; }
         public DateTime? RatedAt { get; init; }
+        public DateTime? ReassignedAt { get; init; }
+        public string? StatusBeforeReassign { get; init; }
     }
 
     private sealed class CargoRow

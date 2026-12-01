@@ -5,6 +5,7 @@ using ModMove.Application.Common.Interfaces.Persistence;
 using ModMove.Application.Common.Messaging;
 using ModMove.Application.Common.Models;
 using ModMove.Application.Features.Orders;
+using ModMove.Application.Features.Orders.Queries.GetMyOrders;
 using ModMove.Domain.Entities;
 
 namespace ModMove.Application.Features.Trips.Queries.GetDriverTrips;
@@ -14,18 +15,21 @@ internal sealed class GetDriverTripsQueryHandler(
     ICurrentUserService currentUser,
     IPlatformSettings settings) : IQueryHandler<GetDriverTripsQuery, PagedResult<DriverTripSummaryResponse>>
 {
-    private const string Filter = """
-        o.driver_profile_id = @DriverProfileId
+    // DECISIONS 7.2: trips reassigned to another driver count as finished for this driver, so only All and History
+    // list them, and never under a status filter (their order status keeps moving with the new driver).
+    private const string Filter = $"""
+        ((o.driver_profile_id = @DriverProfileId
           AND (@View = 'All'
                OR (@View = 'History' AND o.order_status IN ('Completed', 'Cancelled'))
                OR (@View = 'Active' AND o.order_status NOT IN ('Completed', 'Cancelled'))
                OR (@View = 'Completed' AND o.order_status = 'Completed')
                OR (@View = 'Cancelled' AND o.order_status = 'Cancelled'))
+          AND (@Status IS NULL OR o.order_status = @Status))
+         OR (@IncludeFormer AND {FormerTrip.ConditionSql}))
           AND (@Pattern IS NULL
                OR o.order_code LIKE @Pattern OR o.pickup_address LIKE @Pattern
                OR o.dropoff_address LIKE @Pattern OR o.receiver_name LIKE @Pattern
                OR cu.full_name LIKE @Pattern)
-          AND (@Status IS NULL OR o.order_status = @Status)
           AND (@FromUtc IS NULL OR o.created_at >= @FromUtc)
           AND (@ToUtc IS NULL OR o.created_at < @ToUtc)
         """;
@@ -58,7 +62,8 @@ internal sealed class GetDriverTripsQueryHandler(
                o.receiver_phone AS ReceiverPhone,
                o.created_at AS CreatedAt,
                o.delivered_at AS DeliveredAt,
-               o.completed_at AS CompletedAt
+               o.completed_at AS CompletedAt,
+               {FormerTrip.ColumnsSql}
         FROM shipping_orders o
         JOIN vehicle_types vt ON vt.id = o.vehicle_type_id
         JOIN users cu ON cu.id = o.customer_id
@@ -80,6 +85,8 @@ internal sealed class GetDriverTripsQueryHandler(
         var parameters = new
         {
             DriverProfileId = driverProfileId,
+            DriverUserId = userId,
+            IncludeFormer = (request.View is OrderView.All or OrderView.History) && request.Status is null,
             View = request.View.ToString(),
             Pattern = SqlHelpers.LikeContains(request.Search),
             Status = request.Status?.ToString(),
@@ -99,6 +106,9 @@ internal sealed class GetDriverTripsQueryHandler(
 
         var items = rows.Select(r =>
         {
+            if (r.ReassignedAt is { } reassignedAt)
+                return Former(r, reassignedAt);
+
             var commission = r.CommissionAmount ?? ShippingOrder.CommissionFor(commissionRate, r.TotalFee);
             var driverEarning = r.TotalFee - commission;
             return new DriverTripSummaryResponse(
@@ -129,6 +139,33 @@ internal sealed class GetDriverTripsQueryHandler(
         return new PagedResult<DriverTripSummaryResponse>(items, request.Page, request.PageSize, total);
     }
 
+    /// <summary>DECISIONS 7.2, GB-37: the trip as it was when it left this driver, with no earnings or contact phones.</summary>
+    private static DriverTripSummaryResponse Former(Row r, DateTime reassignedAt) => new(
+        r.Id,
+        r.OrderCode,
+        r.StatusBeforeReassign ?? r.OrderStatus,
+        r.PickupAddress,
+        r.DropoffAddress,
+        r.VehicleTypeName,
+        r.EstimatedDistanceKm,
+        r.EstimatedDurationMin,
+        r.HasLoadingService,
+        r.TotalFee,
+        CommissionAmount: 0m,
+        DriverEarning: 0m,
+        r.PaymentMethod,
+        r.PayerRole,
+        r.PaymentStatus,
+        r.CustomerName,
+        CustomerPhone: "",
+        r.ReceiverName,
+        ReceiverPhone: "",
+        SqlHelpers.ToUtc(r.CreatedAt),
+        DeliveredAt: null,
+        CompletedAt: null,
+        ReassignedAway: true,
+        ReassignedAt: SqlHelpers.ToUtc(reassignedAt));
+
     private sealed class Row
     {
         public long Id { get; init; }
@@ -152,6 +189,8 @@ internal sealed class GetDriverTripsQueryHandler(
         public DateTime CreatedAt { get; init; }
         public DateTime? DeliveredAt { get; init; }
         public DateTime? CompletedAt { get; init; }
+        public DateTime? ReassignedAt { get; init; }
+        public string? StatusBeforeReassign { get; init; }
     }
 }
 
