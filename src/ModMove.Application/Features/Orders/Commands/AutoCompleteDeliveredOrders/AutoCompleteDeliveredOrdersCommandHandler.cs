@@ -28,11 +28,11 @@ internal sealed class AutoCompleteDeliveredOrdersCommandHandler(
 
         foreach (var order in deliveredOrders)
         {
-            if (!order.CanBeAutoCompleted(now))
-                continue;
-
-            // DECISIONS 7.3: an open complaint holds the order; it completes once the complaint is closed.
+            // DECISIONS 7.3: an open complaint holds the order; it completes once the complaint is closed,
+            // without waiting for the 24 hours (GB-23) to pass.
             if (await refunds.HasOpenComplaintAsync(order.Id, cancellationToken))
+                continue;
+            if (!order.CanBeAutoCompleted(now) && !await refunds.HasClosedComplaintAsync(order.Id, cancellationToken))
                 continue;
 
             commissionRate ??= await settlement.CommissionRateAsync(cancellationToken);

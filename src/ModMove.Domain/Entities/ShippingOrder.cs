@@ -549,8 +549,8 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
     }
 
     /// <summary>
-    /// GB-23: delivered for 24 hours. An open complaint also holds the order (DECISIONS 7.3), but that needs the refunds
-    /// table, so the caller checks IRefundRepository.HasOpenComplaintAsync as well.
+    /// GB-23: delivered for 24 hours. An open complaint also holds the order, and a complaint that has closed completes it
+    /// right away (DECISIONS 7.3); both need the refunds table, so the caller checks IRefundRepository as well.
     /// </summary>
     public bool CanBeAutoCompleted(DateTimeOffset now) =>
         OrderStatus == OrderStatus.Delivered && DeliveredAt is not null &&
