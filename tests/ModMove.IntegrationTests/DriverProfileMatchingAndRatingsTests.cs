@@ -175,7 +175,7 @@ public class DriverProfileMatchingAndRatingsTests
         Assert.Null(detail.IneligibleReason);
         Assert.NotNull(detail.DistanceToPickupKm);
         Assert.Equal((200_000m, 20_000m, 180_000m), (detail.TotalFee, detail.CommissionAmount, detail.DriverEarning));
-        Assert.Equal(TestApp.Start.AddMinutes(10), detail.MatchingExpiresAt);
+        Assert.Equal(TestApp.Start.AddDays(1), detail.MatchingExpiresAt);
 
         // 2. Insufficient COD deposit -> still viewable on Job Details screen, but CanAccept = false ("INSUFFICIENT_DEPOSIT")
         app.Sql.Results.Enqueue(MatchingDriverTable(depositBalance: 50_000m));
@@ -196,9 +196,9 @@ public class DriverProfileMatchingAndRatingsTests
         var cancelled = await Assert.ThrowsAsync<DomainException>(() => app.Sender.Send(new GetNearbyOrderDetailQuery(101)));
         Assert.Equal("ORDER_CANCELLED", cancelled.Code);
 
-        // 5. Expired 10-minute matching window -> 422 ORDER_NOT_AVAILABLE
+        // 5. Expired one-day matching window -> 422 ORDER_NOT_AVAILABLE
         app.Sql.Results.Enqueue(MatchingDriverTable(depositBalance: 250_000m));
-        app.Sql.Results.Enqueue(CandidateOrderTable(orderStatus: "Pending", driverProfileId: null, createdAt: TestApp.Start.AddMinutes(-11).UtcDateTime));
+        app.Sql.Results.Enqueue(CandidateOrderTable(orderStatus: "Pending", driverProfileId: null, createdAt: TestApp.Start.AddDays(-1).UtcDateTime));
         var expired = await Assert.ThrowsAsync<DomainException>(() => app.Sender.Send(new GetNearbyOrderDetailQuery(101)));
         Assert.Equal("ORDER_NOT_AVAILABLE", expired.Code);
     }

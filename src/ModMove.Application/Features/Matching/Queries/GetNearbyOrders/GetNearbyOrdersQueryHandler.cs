@@ -151,8 +151,8 @@ internal sealed class GetNearbyOrdersQueryHandler(
             var isCash = string.Equals(row.PaymentMethod, nameof(PaymentMethod.Cash), StringComparison.OrdinalIgnoreCase);
             var isPayOs = string.Equals(row.PaymentMethod, nameof(PaymentMethod.PayOS), StringComparison.OrdinalIgnoreCase);
 
-            // B10, GB-24, GB-31, DECISIONS 3.2: cash orders wait 10 minutes from creation; PayOS orders are shown
-            // only once Paid and wait 10 minutes from paid_at.
+            // B10, GB-24, GB-31, DECISIONS 3.2: cash orders wait one matching window from creation; PayOS orders are shown
+            // only once Paid and wait one matching window from paid_at.
             if (isCash)
             {
                 if (now - createdAt >= BusinessRules.MatchingTimeout)

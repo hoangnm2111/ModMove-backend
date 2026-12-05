@@ -14,7 +14,7 @@ internal sealed class CancelUnmatchedOrdersCommandHandler(
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<CancelUnmatchedOrdersCommand, int>
 {
-    public const string TimeoutReason = "Không tìm được tài xế nhận đơn trong 10 phút.";
+    public const string TimeoutReason = "Không tìm được tài xế nhận đơn trong 1 ngày.";
 
     public async Task<int> Handle(CancelUnmatchedOrdersCommand request, CancellationToken cancellationToken)
     {

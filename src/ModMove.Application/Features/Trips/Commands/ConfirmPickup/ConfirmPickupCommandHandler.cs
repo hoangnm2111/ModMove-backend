@@ -6,6 +6,7 @@ using ModMove.Application.Common.Messaging;
 using ModMove.Application.Features.Incidents;
 using ModMove.Application.Common.Notifications;
 using ModMove.Domain.Entities;
+using ModMove.Domain.Enums;
 
 namespace ModMove.Application.Features.Trips.Commands.ConfirmPickup;
 
@@ -34,7 +35,8 @@ internal sealed class ConfirmPickupCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         await notifications.PublishOrderStatusAsync(order, driver.Id, cancellationToken);
-        await notifications.NotifyCustomerAsync(order, CustomerEvent.PickupPhotosToReview, cancellationToken);
+        if (order.OrderStatus == OrderStatus.PickedUp) // DECISIONS 6.5: without photos the trip already started
+            await notifications.NotifyCustomerAsync(order, CustomerEvent.PickupPhotosToReview, cancellationToken);
     }
 }
 

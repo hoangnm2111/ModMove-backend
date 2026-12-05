@@ -68,10 +68,10 @@ public class DispatcherMonitoringTests
         table.Columns.Add("PaidAt", typeof(DateTime));
         table.Columns.Add("TotalCount", typeof(long));
 
-        // 1. Pending Cash order created 9 minutes ago => MatchingTimeoutSoon = true
+        // 1. Pending Cash order created 23.5 hours ago (half an hour left of one day) => MatchingTimeoutSoon = true
         table.Rows.Add(1L, "MM001", "Pending", "Cash", "Unpaid", 150_000m, "A", "B", "Khách 1", "0901111111",
             DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value, "Xe 500kg", DBNull.Value, DBNull.Value,
-            Now.AddMinutes(-9).UtcDateTime, DBNull.Value, 3L);
+            Now.AddHours(-23.5).UtcDateTime, DBNull.Value, 3L);
 
         // 2. Pending PayOS order created 15 minutes ago, UNPAID => MatchingTimeoutSoon = false (DECISIONS 3.2: timer starts at PaidAt)
         table.Rows.Add(2L, "MM002", "Pending", "PayOS", "Unpaid", 200_000m, "A", "B", "Khách 2", "0902222222",
@@ -430,7 +430,7 @@ public class DispatcherMonitoringTests
     }
 
     [Fact]
-    public async Task ListOrders_ComputesPayOsMatchingWarningBoundary_AtEightMinutesFromPaidAt()
+    public async Task ListOrders_ComputesPayOsMatchingWarningBoundary_OneHourBeforeTimeout()
     {
         var sql = new FakeSql();
 
@@ -456,15 +456,15 @@ public class DispatcherMonitoringTests
         table.Columns.Add("PaidAt", typeof(DateTime));
         table.Columns.Add("TotalCount", typeof(long));
 
-        // Paid exactly 8 minutes ago => warning threshold reached (DECISIONS 3.2)
+        // Paid exactly 23 hours ago (one hour left) => warning threshold reached (DECISIONS 3.2)
         table.Rows.Add(10L, "MM010", "Pending", "PayOS", "Paid", 180_000m, "A", "B", "Khách 10", "0901010101",
             DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value, "Xe 500kg", DBNull.Value, DBNull.Value,
-            Now.AddMinutes(-20).UtcDateTime, Now.AddMinutes(-8).UtcDateTime, 3L);
+            Now.AddHours(-23).AddMinutes(-20).UtcDateTime, Now.AddHours(-23).UtcDateTime, 3L);
 
-        // Created 20 minutes ago, but paid 7m59s ago => timer started at PaidAt, still below 8m threshold
+        // Created more than 23 hours ago, but paid 23h minus 1s ago => timer started at PaidAt, still below the threshold
         table.Rows.Add(11L, "MM011", "Pending", "PayOS", "Paid", 180_000m, "A", "B", "Khách 11", "0901111222",
             DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value, "Xe 500kg", DBNull.Value, DBNull.Value,
-            Now.AddMinutes(-20).UtcDateTime, Now.AddMinutes(-8).AddSeconds(1).UtcDateTime, 3L);
+            Now.AddHours(-23).AddMinutes(-20).UtcDateTime, Now.AddHours(-23).AddSeconds(1).UtcDateTime, 3L);
 
         // Accepted Cash order created 15 minutes ago => no longer Pending, so warning is false
         table.Rows.Add(12L, "MM012", "Accepted", "Cash", "Unpaid", 180_000m, "A", "B", "Khách 12", "0901212121",
