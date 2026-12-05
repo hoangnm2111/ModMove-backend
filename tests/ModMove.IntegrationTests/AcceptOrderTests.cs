@@ -206,10 +206,21 @@ public class AcceptOrderTests
     }
 
     [Fact]
-    public async Task Order_past_10_minute_matching_window_cannot_be_accepted_GB24_3_2()
+    public async Task Order_created_11_minutes_ago_can_still_be_accepted_3_2()
     {
         var s = new Setup();
-        var expiredCash = s.AddOrder(PaymentMethod.Cash, createdAt: Now.AddMinutes(-10));
+        var order = s.AddOrder(PaymentMethod.Cash, createdAt: Now.AddMinutes(-11));
+
+        await s.App.Sender.Send(new AcceptOrderCommand(order.Id));
+
+        Assert.Equal(OrderStatus.Accepted, order.OrderStatus);
+    }
+
+    [Fact]
+    public async Task Order_past_one_day_matching_window_cannot_be_accepted_GB24_3_2()
+    {
+        var s = new Setup();
+        var expiredCash = s.AddOrder(PaymentMethod.Cash, createdAt: Now.AddDays(-1));
 
         await Assert.ThrowsAsync<DomainException>(() => s.App.Sender.Send(new AcceptOrderCommand(expiredCash.Id)));
         Assert.Equal(OrderStatus.Pending, expiredCash.OrderStatus);

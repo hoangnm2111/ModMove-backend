@@ -17,7 +17,7 @@ public sealed class CargoDetail : BaseAuditableEntity
     public int WidthCm { get; private set; }
     public int HeightCm { get; private set; }
 
-    /// <summary>1–5 JPG/PNG photos, at most 5 MB each (GB-06).</summary>
+    /// <summary>0–5 JPG/PNG photos, at most 5 MB each (GB-06, DECISIONS 2.10).</summary>
     public List<string> PhotoUrls { get; private set; } = [];
 
     public string? SpecialNotes { get; private set; }
@@ -27,8 +27,8 @@ public sealed class CargoDetail : BaseAuditableEntity
         IEnumerable<string> photoUrls, string? specialNotes)
     {
         var photos = photoUrls.ToList();
-        if (photos.Count is < 1 or > BusinessRules.MaxCargoPhotos)
-            throw new DomainException($"Cargo needs between 1 and {BusinessRules.MaxCargoPhotos} photos.");
+        if (photos.Count > BusinessRules.MaxCargoPhotos)
+            throw new DomainException($"Cargo has at most {BusinessRules.MaxCargoPhotos} photos.");
         if (quantity <= 0 || weightKg <= 0)
             throw new DomainException("Cargo quantity and weight must be positive.");
 

@@ -175,14 +175,13 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         TransitionTo(OrderStatus.Arrived, ChangedByRole.Driver, driverUserId, null, now);
 
     /// <summary>
-    /// GB-11: at least 2 photos (and at most 5, GB-06) are needed before the order is PickedUp. UC-DRV-13 1b, DECISIONS 5.4: a cash
-    /// order paid by the sender is collected (CollectCash) before loading, since the sender cannot pay at the drop-off.
+    /// GB-11, DECISIONS 6.5: 0 to 5 pickup photos (GB-06). With photos the order waits PickedUp for the customer's review (GB-26);
+    /// without any it goes straight on to InTransit. UC-DRV-13 1b, DECISIONS 5.4: a cash order paid by the sender is collected
+    /// (CollectCash) before loading, since the sender cannot pay at the drop-off.
     /// </summary>
     public void ConfirmPickup(IEnumerable<string> photoUrls, long driverUserId, DateTimeOffset now)
     {
         var photos = photoUrls.ToList();
-        if (photos.Count < BusinessRules.MinPickupPhotos)
-            throw new DomainException($"At least {BusinessRules.MinPickupPhotos} pickup photos are required.");
         if (photos.Count > BusinessRules.MaxCargoPhotos)
             throw new DomainException($"At most {BusinessRules.MaxCargoPhotos} pickup photos are allowed.", "TOO_MANY_PHOTOS");
 
@@ -190,6 +189,10 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         // at most 5 submissions in all (DECISIONS 6.3); after that the driver reports an incident.
         if (OrderStatus == OrderStatus.PickedUp && Proof?.ProofStatus == ProofStatus.Rejected)
         {
+            // DECISIONS 6.5: no photos here would skip the review the customer just asked to redo.
+            if (photos.Count == 0)
+                throw new DomainException(
+                    "The customer rejected the last pickup photos: send at least one new photo.", "PICKUP_PHOTOS_REQUIRED");
             if (Proof.PickupSubmissionCount >= BusinessRules.MaxPickupSubmissions)
                 throw new DomainException(
                     $"Pickup photos were sent {BusinessRules.MaxPickupSubmissions} times. Report an incident instead.",
@@ -208,6 +211,11 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         TransitionTo(OrderStatus.PickedUp, ChangedByRole.Driver, driverUserId, null, now);
         Proof ??= ProofOfDelivery.Create();
         Proof.RecordPickup(photos);
+        if (photos.Count == 0)
+        {
+            Proof.Verify(); // nothing for the customer to review
+            TransitionTo(OrderStatus.InTransit, ChangedByRole.Driver, driverUserId, null, now);
+        }
     }
 
     /// <summary>GB-26: the trip starts only after the customer of the order approves the pickup photos waiting for review.</summary>

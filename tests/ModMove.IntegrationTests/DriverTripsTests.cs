@@ -174,6 +174,20 @@ public class DriverTripsTests
     }
 
     [Fact]
+    public async Task ConfirmPickup_without_photos_starts_the_trip_and_asks_the_customer_nothing_6_5()
+    {
+        var s = new Setup();
+        var order = s.AcceptedOrder();
+        order.ConfirmArrival(s.Driver.Id, TestApp.Start);
+
+        await s.App.Sender.Send(new ConfirmPickupCommand(order.Id, []));
+
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
+        Assert.Contains(s.App.Realtime.Sent, m => m.EventName == RealtimeEvents.OrderStatusChanged && m.Id == order.Id.ToString());
+        Assert.DoesNotContain(s.App.Realtime.Sent, m => m.Payload is Notification { Type: "PICKUP_PHOTOS_TO_REVIEW" });
+    }
+
+    [Fact]
     public async Task ConfirmPickup_records_photos_allows_five_submissions_and_blocks_sixth_DRV13_6_3()
     {
         var s = new Setup();
