@@ -107,6 +107,19 @@ public class TripIncidentHoldTests
         Assert.Equal(0, s.App.UnitOfWork.Saves);
     }
 
+    [Fact]
+    public async Task Open_incident_of_the_driver_holds_a_pickup_without_photos_7_6_6_5()
+    {
+        var s = new Setup();
+        var order = s.OrderBefore(Step.Pickup);
+        s.IncidentBy(s.Driver, order);
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => s.App.Sender.Send(new ConfirmPickupCommand(order.Id, [])));
+
+        Assert.Equal("INCIDENT_PENDING", error.Code);
+        Assert.Equal(OrderStatus.Arrived, order.OrderStatus);
+    }
+
     [Theory]
     [MemberData(nameof(Steps))]
     public async Task Incident_being_handled_still_holds_the_next_step_7_6(Step step)

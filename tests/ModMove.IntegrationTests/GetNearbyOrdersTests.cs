@@ -275,16 +275,18 @@ public class GetNearbyOrdersTests
     }
 
     [Fact]
-    public async Task Hides_orders_past_10_minute_matching_window_and_uses_paid_at_for_payos_GB24_3_2()
+    public async Task Hides_orders_past_one_day_matching_window_and_uses_paid_at_for_payos_GB24_3_2()
     {
         var app = CreateApp();
         app.Sql.Results.Enqueue(DriverRow());
 
         var orders = OrdersTable();
-        // Cash order created exactly 10 minutes ago -> expired
-        AddCandidate(orders, orderId: 501L, paymentMethod: "Cash", createdAt: Now.AddMinutes(-10).UtcDateTime);
-        // Cash order created 9m59s ago -> still open
-        AddCandidate(orders, orderId: 502L, paymentMethod: "Cash", createdAt: Now.AddMinutes(-10).AddSeconds(1).UtcDateTime);
+        // Cash order created exactly one day ago -> expired
+        AddCandidate(orders, orderId: 501L, paymentMethod: "Cash", createdAt: Now.AddDays(-1).UtcDateTime);
+        // Cash order created 11 minutes ago -> still open (the window was 10 minutes before DECISIONS 3.2 changed)
+        AddCandidate(orders, orderId: 505L, paymentMethod: "Cash", createdAt: Now.AddMinutes(-11).UtcDateTime);
+        // Cash order created one day minus 1 second ago -> still open
+        AddCandidate(orders, orderId: 502L, paymentMethod: "Cash", createdAt: Now.AddDays(-1).AddSeconds(1).UtcDateTime);
         // PayOS order created 25 minutes ago, but paid 2 minutes ago -> still open (window starts at paid_at per 3.2)
         AddCandidate(
             orders,
@@ -293,19 +295,19 @@ public class GetNearbyOrdersTests
             paymentStatus: "Paid",
             createdAt: Now.AddMinutes(-25).UtcDateTime,
             paidAt: Now.AddMinutes(-2).UtcDateTime);
-        // PayOS order paid 10 minutes ago -> expired
+        // PayOS order paid one day ago -> expired
         AddCandidate(
             orders,
             orderId: 504L,
             paymentMethod: "PayOS",
             paymentStatus: "Paid",
-            createdAt: Now.AddMinutes(-15).UtcDateTime,
-            paidAt: Now.AddMinutes(-10).UtcDateTime);
+            createdAt: Now.AddDays(-1).AddMinutes(-15).UtcDateTime,
+            paidAt: Now.AddDays(-1).UtcDateTime);
         app.Sql.Results.Enqueue(orders);
 
         var result = await app.Sender.Send(new GetNearbyOrdersQuery());
 
-        Assert.Equal([502L, 503L], result.Select(o => o.OrderId).OrderBy(id => id).ToArray());
+        Assert.Equal([502L, 503L, 505L], result.Select(o => o.OrderId).OrderBy(id => id).ToArray());
     }
 
     [Fact]

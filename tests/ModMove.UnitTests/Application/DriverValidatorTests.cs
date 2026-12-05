@@ -36,7 +36,7 @@ public class DriverValidatorTests
     }
 
     [Fact]
-    public void ConfirmPickup_validator_accepts_2_to_5_owned_urls_and_rejects_invalid_inputs()
+    public void ConfirmPickup_validator_accepts_0_to_5_owned_urls_and_rejects_invalid_inputs()
     {
         var validator = new ConfirmPickupCommandValidator(new StubStorage());
 
@@ -46,7 +46,13 @@ public class DriverValidatorTests
         validator.TestValidate(new ConfirmPickupCommand(0, [OwnedUrl1, OwnedUrl2]))
             .ShouldHaveValidationErrorFor(x => x.OrderId);
 
+        validator.TestValidate(new ConfirmPickupCommand(1, []))
+            .ShouldNotHaveAnyValidationErrors(); // DECISIONS 6.5: photos are optional
+
         validator.TestValidate(new ConfirmPickupCommand(1, [OwnedUrl1]))
+            .ShouldNotHaveAnyValidationErrors();
+
+        validator.TestValidate(new ConfirmPickupCommand(1, null!))
             .ShouldHaveValidationErrorFor(x => x.PhotoUrls);
 
         validator.TestValidate(new ConfirmPickupCommand(1, [OwnedUrl1, OwnedUrl2, OwnedUrl1, OwnedUrl2, OwnedUrl1, OwnedUrl2]))

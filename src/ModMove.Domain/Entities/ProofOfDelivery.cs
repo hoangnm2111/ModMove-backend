@@ -10,7 +10,7 @@ public sealed class ProofOfDelivery : BaseAuditableEntity
 
     public long OrderId { get; private set; }
 
-    /// <summary>At least 2 photos (GB-11).</summary>
+    /// <summary>0 to 5 photos (GB-11, DECISIONS 6.5); none means the trip started without a review.</summary>
     public List<string>? PickupPhotoUrls { get; private set; }
 
     /// <summary>How many times pickup photos were sent; at most 5 (DECISIONS 6.3).</summary>
