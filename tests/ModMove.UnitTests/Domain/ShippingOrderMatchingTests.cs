@@ -88,10 +88,11 @@ public class ShippingOrderMatchingTests
     }
 
     [Theory]
-    [InlineData(599, false)]
-    [InlineData(600, true)]
-    [InlineData(601, true)]
-    public void Cash_order_IsMatchingExpired_measures_from_CreatedAt_GB24(int elapsedSeconds, bool expectedExpired)
+    [InlineData(11 * 60, false)]        // 10 minutes was the old window
+    [InlineData(86_399, false)]
+    [InlineData(86_400, true)]          // DECISIONS 3.2: one day
+    [InlineData(86_401, true)]
+    public void Cash_order_IsMatchingExpired_after_one_day_from_CreatedAt_GB24(int elapsedSeconds, bool expectedExpired)
     {
         var order = CreateOrder(PaymentMethod.Cash);
 
@@ -119,8 +120,9 @@ public class ShippingOrderMatchingTests
         var paidAt = Now.AddMinutes(5);
         order.MarkPaid(paidAt);
 
-        Assert.False(order.IsMatchingExpired(paidAt.AddSeconds(599)));
-        Assert.True(order.IsMatchingExpired(paidAt.AddSeconds(600)));
+        Assert.False(order.IsMatchingExpired(paidAt.AddMinutes(11)));
+        Assert.False(order.IsMatchingExpired(paidAt.AddDays(1).AddSeconds(-1)));
+        Assert.True(order.IsMatchingExpired(paidAt.AddDays(1)));
     }
 
     [Theory]

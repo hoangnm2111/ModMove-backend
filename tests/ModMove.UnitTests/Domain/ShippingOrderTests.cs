@@ -132,12 +132,64 @@ public class ShippingOrderTests
     }
 
     [Fact]
-    public void ConfirmPickup_needs_two_photos_GB11()
+    public void Cargo_can_be_booked_without_photos_2_10()
+    {
+        var cargo = CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, [], null);
+
+        Assert.Empty(cargo.PhotoUrls);
+    }
+
+    [Fact]
+    public void Cargo_has_at_most_five_photos_GB06()
+    {
+        Assert.Throws<DomainException>(() =>
+            CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, ["1", "2", "3", "4", "5", "6"], null));
+    }
+
+    [Fact]
+    public void ConfirmPickup_with_no_photos_starts_the_trip_without_a_review_6_5()
     {
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
 
-        Assert.Throws<DomainException>(() => order.ConfirmPickup(["only-one.jpg"], 9, Now));
+        order.ConfirmPickup([], 9, Now);
+
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
+        Assert.Equal(ProofStatus.Verified, order.Proof!.ProofStatus);
+        Assert.Empty(order.Proof.PickupPhotoUrls!);
+        var lastTwo = order.StatusHistories.TakeLast(2)
+            .Select(h => (h.FromStatus, h.ToStatus, h.ChangedByRole)).ToArray();
+        Assert.Equal(
+            [(OrderStatus.Arrived, OrderStatus.PickedUp, ChangedByRole.Driver), (OrderStatus.PickedUp, OrderStatus.InTransit, ChangedByRole.Driver)],
+            lastTwo);
+    }
+
+    [Fact]
+    public void ConfirmPickup_with_one_photo_waits_for_the_customer_review_6_5()
+    {
+        var order = AcceptedOrder();
+        order.ConfirmArrival(9, Now);
+
+        order.ConfirmPickup(["only-one.jpg"], 9, Now);
+
+        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
+        Assert.Equal(ProofStatus.Pending, order.Proof!.ProofStatus);
+    }
+
+    [Fact]
+    public void ConfirmPickup_after_a_rejection_needs_at_least_one_new_photo_6_5()
+    {
+        var order = AcceptedOrder();
+        order.ConfirmArrival(9, Now);
+        order.ConfirmPickup(["1.jpg"], 9, Now);
+        order.RejectPickupEvidence("blurry", customerId: 1);
+
+        var error = Assert.Throws<DomainException>(() => order.ConfirmPickup([], 9, Now));
+
+        Assert.Equal("PICKUP_PHOTOS_REQUIRED", error.Code);
+        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
+        Assert.Equal(ProofStatus.Rejected, order.Proof!.ProofStatus);
+        Assert.Equal(1, order.Proof.PickupSubmissionCount);
     }
 
     [Fact]
@@ -221,6 +273,22 @@ public class ShippingOrderTests
     }
 
     [Fact]
+    public void New_driver_after_a_rejection_and_reassignment_may_start_without_photos_7_2()
+    {
+        var order = AcceptedOrder();
+        order.ConfirmArrival(9, Now);
+        order.ConfirmPickup(["1.jpg"], 9, Now);
+        order.RejectPickupEvidence("blurry", customerId: 1);
+
+        order.ReassignDriver(newDriverProfileId: 7, dispatcherId: 3, note: "breakdown");
+        order.ConfirmArrival(11, Now);
+        order.ConfirmPickup([], 11, Now);
+
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
+        Assert.Equal(ProofStatus.Verified, order.Proof!.ProofStatus);
+    }
+
+    [Fact]
     public void Driver_can_resubmit_pickup_photos_after_customer_rejects_GB26()
     {
         var order = AcceptedOrder();
@@ -285,8 +353,8 @@ public class ShippingOrderTests
         var order = NewOrder(PaymentMethod.Cash, PayerRole.Sender);
         order.CreatedAt = Now;
 
-        Assert.False(order.IsMatchingExpired(Now.AddMinutes(9)));
-        Assert.True(order.IsMatchingExpired(Now.AddMinutes(10)));
+        Assert.False(order.IsMatchingExpired(Now.AddDays(1).AddSeconds(-1)));
+        Assert.True(order.IsMatchingExpired(Now.AddDays(1)));
     }
 
     [Fact]
@@ -295,11 +363,11 @@ public class ShippingOrderTests
         var order = NewOrder(PaymentMethod.PayOS);
         order.CreatedAt = Now;
 
-        Assert.False(order.IsMatchingExpired(Now.AddHours(1))); // unpaid: drivers cannot see it yet
+        Assert.False(order.IsMatchingExpired(Now.AddDays(2))); // unpaid: drivers cannot see it yet
 
         order.MarkPaid(Now.AddMinutes(30));
-        Assert.False(order.IsMatchingExpired(Now.AddMinutes(39)));
-        Assert.True(order.IsMatchingExpired(Now.AddMinutes(40)));
+        Assert.False(order.IsMatchingExpired(Now.AddMinutes(30).AddDays(1).AddSeconds(-1)));
+        Assert.True(order.IsMatchingExpired(Now.AddMinutes(30).AddDays(1)));
     }
 
     [Theory]
@@ -871,6 +939,17 @@ public class ShippingOrderTests
         var order = ArrivedCashOrder(PayerRole.Sender);
 
         var error = Assert.Throws<DomainException>(() => order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now));
+
+        Assert.Equal("CASH_NOT_COLLECTED", error.Code);
+        Assert.Equal(OrderStatus.Arrived, order.OrderStatus);
+    }
+
+    [Fact]
+    public void Sender_cash_order_without_photos_still_needs_the_cash_first_DRV13_6_5()
+    {
+        var order = ArrivedCashOrder(PayerRole.Sender);
+
+        var error = Assert.Throws<DomainException>(() => order.ConfirmPickup([], 9, Now));
 
         Assert.Equal("CASH_NOT_COLLECTED", error.Code);
         Assert.Equal(OrderStatus.Arrived, order.OrderStatus);

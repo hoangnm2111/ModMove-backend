@@ -51,7 +51,7 @@ public sealed class TripsController : ApiControllerBase
         return NoContent();
     }
 
-    /// <summary>Upload 2..5 pickup photos (Arrived -> PickedUp) or resubmit rejected pickup photos up to 5 times (UC-DRV-13, GB-11, DECISIONS 6.3).</summary>
+    /// <summary>Upload 0..5 pickup photos (Arrived -> PickedUp, or straight to InTransit with none, DECISIONS 6.5) or resubmit rejected pickup photos up to 5 times (UC-DRV-13, GB-11, DECISIONS 6.3).</summary>
     [HttpPost("{id:long}/pickup")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

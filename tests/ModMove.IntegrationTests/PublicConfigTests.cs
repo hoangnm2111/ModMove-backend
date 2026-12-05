@@ -43,9 +43,9 @@ public class PublicConfigTests
 
         Assert.Equal((BusinessRules.MaxCargoPhotos, BusinessRules.MaxPhotoSizeMb, BusinessRules.MaxOrderNoteLength), (rules.MaxCargoPhotos, rules.MaxPhotoSizeMb, rules.MaxOrderNoteLength));
         Assert.Equal((5, 5, 500), (rules.MaxCargoPhotos, rules.MaxPhotoSizeMb, rules.MaxOrderNoteLength));
-        Assert.Equal((10, 30, 10), (rules.MatchingTimeoutMinutes, rules.UnpaidPaymentMinutes, rules.PayOsCodeMinutes));
+        Assert.Equal((1440, 30, 10), (rules.MatchingTimeoutMinutes, rules.UnpaidPaymentMinutes, rules.PayOsCodeMinutes));
         Assert.Equal((24, 24, 24), (rules.ComplaintWindowHours, rules.RatingWindowHours, rules.AutoCompleteHours));
-        Assert.Equal((2, 5, 5), (rules.MinPickupPhotos, rules.MaxPickupSubmissions, rules.MaxEvidencePhotos));
+        Assert.Equal((0, 5, 5), (rules.MinPickupPhotos, rules.MaxPickupSubmissions, rules.MaxEvidencePhotos));
         Assert.Equal(500, rules.ArrivalRadiusMeters);
         Assert.Equal((8, 20), (rules.PasswordMinLength, rules.PasswordMaxLength));
         Assert.Equal((5, 5, 10), (rules.OtpLifetimeMinutes, rules.MaxFailedLogins, rules.LoginLockMinutes));

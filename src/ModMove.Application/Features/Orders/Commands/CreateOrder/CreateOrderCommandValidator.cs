@@ -46,8 +46,8 @@ internal sealed class CreateOrderCommandValidator : AbstractValidator<CreateOrde
             RuleFor(x => x.Cargo.SpecialNotes).MaximumLength(BusinessRules.MaxOrderNoteLength);
             RuleFor(x => x.Cargo.PhotoUrls)
                 .NotNull()
-                .Must(p => p.Count is >= 1 and <= BusinessRules.MaxCargoPhotos)
-                .WithMessage($"Add between 1 and {BusinessRules.MaxCargoPhotos} cargo photos.");
+                .Must(p => p is null || p.Count <= BusinessRules.MaxCargoPhotos) // DECISIONS 2.10: optional; null is NotNull's error
+                .WithMessage($"At most {BusinessRules.MaxCargoPhotos} cargo photos.");
             RuleForEach(x => x.Cargo.PhotoUrls)
                 .Must(storage.IsOwnedUrl)
                 .WithMessage("Cargo photos must be uploaded to ModMove first.")

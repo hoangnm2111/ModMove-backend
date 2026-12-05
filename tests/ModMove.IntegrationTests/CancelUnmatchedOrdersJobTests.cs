@@ -71,7 +71,7 @@ public class CancelUnmatchedOrdersJobTests
     public async Task Cancels_expired_cash_order_without_creating_refund_and_notifies_customer_JOB_MATCH_01_GB24_8_3()
     {
         var (app, customer) = CreateSetup();
-        var cashExpired = AddOrder(app, customer.Id, "MM20261020001", PaymentMethod.Cash, createdAt: Now.AddMinutes(-10));
+        var cashExpired = AddOrder(app, customer.Id, "MM20261020001", PaymentMethod.Cash, createdAt: Now.AddDays(-1));
 
         var count = await app.Sender.Send(new CancelUnmatchedOrdersCommand());
 
@@ -102,8 +102,8 @@ public class CancelUnmatchedOrdersJobTests
             customer.Id,
             "MM20261020002",
             PaymentMethod.PayOS,
-            createdAt: Now.AddMinutes(-22),
-            paidAt: Now.AddMinutes(-10),
+            createdAt: Now.AddDays(-1).AddMinutes(-12),
+            paidAt: Now.AddDays(-1),
             distanceFee: 320_000m);
 
         var count = await app.Sender.Send(new CancelUnmatchedOrdersCommand());
@@ -126,7 +126,7 @@ public class CancelUnmatchedOrdersJobTests
         var (app, customer) = CreateSetup();
         var paidExpired = AddOrder(
             app, customer.Id, "MM20261020002", PaymentMethod.PayOS,
-            createdAt: Now.AddMinutes(-22), paidAt: Now.AddMinutes(-10));
+            createdAt: Now.AddDays(-1).AddMinutes(-12), paidAt: Now.AddDays(-1));
 
         await app.Sender.Send(new CancelUnmatchedOrdersCommand());
 
@@ -140,19 +140,31 @@ public class CancelUnmatchedOrdersJobTests
     }
 
     [Fact]
+    public async Task Keeps_a_cash_order_created_11_minutes_ago_waiting_for_a_driver_3_2()
+    {
+        var (app, customer) = CreateSetup();
+        var order = AddOrder(app, customer.Id, "MM20261020007", PaymentMethod.Cash, createdAt: Now.AddMinutes(-11));
+
+        var count = await app.Sender.Send(new CancelUnmatchedOrdersCommand());
+
+        Assert.Equal(0, count);
+        Assert.Equal(OrderStatus.Pending, order.OrderStatus);
+    }
+
+    [Fact]
     public async Task Leaves_fresh_orders_unpaid_payos_orders_and_accepted_orders_untouched_3_2()
     {
         var (app, customer) = CreateSetup();
-        // 1. Cash order 9m59s old -> still within 10-minute matching window
-        var freshCash = AddOrder(app, customer.Id, "MM20261020003", PaymentMethod.Cash, createdAt: Now.AddMinutes(-10).AddSeconds(1));
-        // 2. Paid PayOS order created 25m ago, paid 9m59s ago -> still within 10-minute matching window from paid_at (3.2)
+        // 1. Cash order 1 day minus 1 second old -> still within the one-day matching window (3.2)
+        var freshCash = AddOrder(app, customer.Id, "MM20261020003", PaymentMethod.Cash, createdAt: Now.AddDays(-1).AddSeconds(1));
+        // 2. Paid PayOS order paid 1 day minus 1 second ago -> still within the one-day window from paid_at (3.2)
         var freshPaidPayOs = AddOrder(
             app,
             customer.Id,
             "MM20261020004",
             PaymentMethod.PayOS,
-            createdAt: Now.AddMinutes(-25),
-            paidAt: Now.AddMinutes(-10).AddSeconds(1));
+            createdAt: Now.AddDays(-1).AddMinutes(-15),
+            paidAt: Now.AddDays(-1).AddSeconds(1));
         // 3. Unpaid PayOS order created 20m ago -> not in matching pool yet (handled by JOB-PAY-01 at 30m)
         var unpaidPayOs = AddOrder(app, customer.Id, "MM20261020005", PaymentMethod.PayOS, createdAt: Now.AddMinutes(-20), paidAt: null);
         // 4. Already accepted order created 15m ago -> not Pending

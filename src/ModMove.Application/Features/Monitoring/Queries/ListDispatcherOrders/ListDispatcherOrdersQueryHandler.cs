@@ -3,6 +3,7 @@ using ModMove.Application.Common;
 using ModMove.Application.Common.Interfaces.Persistence;
 using ModMove.Application.Common.Messaging;
 using ModMove.Application.Common.Models;
+using ModMove.Domain.Constants;
 
 namespace ModMove.Application.Features.Monitoring.Queries.ListDispatcherOrders;
 
@@ -10,8 +11,8 @@ internal sealed class ListDispatcherOrdersQueryHandler(
     ISqlConnectionFactory connectionFactory,
     TimeProvider clock) : IQueryHandler<ListDispatcherOrdersQuery, PagedResult<DispatcherOrderListItemResponse>>
 {
-    // Highlight Pending orders once 8 of the 10 matching minutes have elapsed (UC-DIS-01 Step 5, GB-24, DECISIONS 3.2).
-    private static readonly TimeSpan MatchingWarningThreshold = TimeSpan.FromMinutes(8);
+    // Highlight Pending orders in the last hour of the one-day matching window (UC-DIS-01 Step 5, GB-24, DECISIONS 3.2).
+    private static readonly TimeSpan MatchingWarningThreshold = BusinessRules.MatchingTimeout - TimeSpan.FromHours(1);
 
     private const string From = """
         FROM shipping_orders o

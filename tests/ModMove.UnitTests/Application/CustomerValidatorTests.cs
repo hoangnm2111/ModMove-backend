@@ -414,17 +414,22 @@ public class CustomerValidatorTests
     }
 
     [Theory]
-    [InlineData(0, false)]
+    [InlineData(0, true)] // DECISIONS 2.10: cargo photos are optional
     [InlineData(1, true)]
     [InlineData(5, true)]
     [InlineData(6, false)]
-    public void Create_order_has_1_to_5_cargo_photos_GB_06(int count, bool valid)
+    public void Create_order_has_0_to_5_cargo_photos_GB_06_2_10(int count, bool valid)
     {
         var result = CheckOrder(Order(cargo: Cargo(photos: Enumerable.Repeat(Photo, count).ToList())));
 
         if (valid) result.ShouldNotHaveValidationErrorFor("Cargo.PhotoUrls");
         else result.ShouldHaveValidationErrorFor("Cargo.PhotoUrls");
     }
+
+    [Fact]
+    public void Create_order_cargo_photo_list_must_be_sent_even_when_empty_2_10() =>
+        CheckOrder(Order(cargo: new CargoInput("FURNITURE", 1, 50, 100, 60, 50, null!, null)))
+            .ShouldHaveValidationErrorFor("Cargo.PhotoUrls");
 
     [Fact]
     public void Create_order_photos_must_come_from_the_team_cloud_GB_06() =>
