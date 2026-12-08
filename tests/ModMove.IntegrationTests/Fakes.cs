@@ -547,6 +547,19 @@ internal sealed class FakeMapService : IMapService
     public Task<RouteInfo> GetRouteAsync(GeoPoint from, GeoPoint to, CancellationToken cancellationToken) => Task.FromResult(Route);
 }
 
+/// <summary>Stands in for MapVina address suggestions: returns <see cref="Results"/> and remembers what was asked.</summary>
+internal sealed class FakePlaceSearch : IPlaceSearch
+{
+    public List<PlaceSuggestion> Results { get; } = [new("Đại Học FPT, Thạch Hòa, Hà Nội", 21.0132m, 105.5271m)];
+    public List<string> Queries { get; } = [];
+
+    public Task<IReadOnlyList<PlaceSuggestion>> SearchAsync(string query, CancellationToken cancellationToken)
+    {
+        Queries.Add(query);
+        return Task.FromResult<IReadOnlyList<PlaceSuggestion>>(Results);
+    }
+}
+
 /// <summary>Stands in for PayOS: every code gets a link and a QR; tests read what was asked and cancelled.</summary>
 internal sealed class FakePaymentGateway : IPaymentGateway
 {
@@ -714,6 +727,7 @@ internal sealed class TestApp
     public CapturingEmailSender Email { get; } = new();
     public FakeFileStorage Files { get; } = new();
     public FakeMapService Maps { get; } = new();
+    public FakePlaceSearch Places { get; } = new();
     public FakePaymentGateway Gateway { get; } = new();
     public InMemoryPaymentTransactions Payments { get; } = new();
     public InMemoryCoupons Coupons { get; } = new();
@@ -762,6 +776,7 @@ internal sealed class TestApp
             .AddSingleton<IEmailSender>(Email)
             .AddSingleton<IFileStorage>(Files)
             .AddSingleton<IMapService>(Maps)
+            .AddSingleton<IPlaceSearch>(Places)
             .AddSingleton<IPaymentGateway>(Gateway)
             .AddSingleton<IRepository<PaymentTransaction>>(Payments)
             .AddSingleton<IPaymentTransactionRepository>(Payments)
