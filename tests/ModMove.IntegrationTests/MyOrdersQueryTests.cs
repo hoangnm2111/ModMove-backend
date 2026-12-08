@@ -328,6 +328,20 @@ public class MyOrdersQueryTests
     }
 
     [Fact]
+    public async Task Detail_says_whether_the_customer_reviews_the_pickup_photos_6_5()
+    {
+        var db = new Db();
+        db.Orders.Columns.Add("RequirePickupPhotos", typeof(bool));
+        db.Orders.Rows[0]["RequirePickupPhotos"] = false;
+
+        var order = await db.Sender().Send(new GetMyOrderDetailQuery(1));
+
+        Assert.False(order.RequirePickupPhotos);
+        Assert.Contains("o.require_pickup_photos AS RequirePickupPhotos", db.OrdersQuery().Sql);
+        Assert.True((await new Db().Sender().Send(new GetMyOrderDetailQuery(1))).RequirePickupPhotos);
+    }
+
+    [Fact]
     public async Task Detail_of_an_order_booked_before_the_sender_existed_has_no_sender_or_notes()
     {
         var order = await new Db().Sender().Send(new GetMyOrderDetailQuery(1));

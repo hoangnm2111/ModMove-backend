@@ -103,7 +103,7 @@ internal sealed class InMemoryOrders : IShippingOrderRepository
         Task.FromResult<IReadOnlyList<ShippingOrder>>(Items.Where(o => o.OrderStatus == OrderStatus.Pending).ToList());
 
     public Task<IReadOnlyList<ShippingOrder>> GetDeliveredOrdersAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ShippingOrder>>(Items.Where(o => o.OrderStatus == OrderStatus.Delivered && o.DeliveredAt is not null).ToList());
+        Task.FromResult<IReadOnlyList<ShippingOrder>>(Items.Where(o => o.OrderStatus == OrderStatus.Delivered).ToList());
 
     public Task<ShippingOrder?> GetByIdAsync(long id, CancellationToken cancellationToken = default) =>
         Task.FromResult(Items.FirstOrDefault(o => o.Id == id));
@@ -367,6 +367,10 @@ internal sealed class InMemoryDriverWallets : IDriverWalletRepository
         SyncTransactions();
         return Task.FromResult(Items.FirstOrDefault(w => w.Transactions.Any(t => t.Id == transactionId)));
     }
+
+    public Task<bool> HasOrderSettlementAsync(long orderId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Items.SelectMany(w => w.Transactions).Any(t => t.OrderId == orderId
+            && t.TransactionType is WalletTransactionType.TripEarning or WalletTransactionType.CommissionDeduction));
 
     public void Add(DriverWallet aggregate)
     {

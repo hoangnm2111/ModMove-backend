@@ -68,6 +68,16 @@ public class CreateOrderTests
     }
 
     [Fact]
+    public async Task Pickup_photo_review_is_the_customer_choice_and_defaults_to_yes_6_5()
+    {
+        var app = App();
+        await app.Sender.Send(Order());
+        await app.Sender.Send(Order() with { RequirePickupPhotos = false });
+
+        Assert.Equal([true, false], app.Orders.Items.Select(o => o.RequirePickupPhotos));
+    }
+
+    [Fact]
     public async Task Sender_left_empty_is_the_signed_in_customer()
     {
         var app = App();

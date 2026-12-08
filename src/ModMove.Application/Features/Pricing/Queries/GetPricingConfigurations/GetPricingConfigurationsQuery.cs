@@ -41,9 +41,10 @@ public sealed record VehicleTypePricingResponse
     }
 }
 
-/// <summary>The four values the Administrator can change (DECISIONS C8). Commission rate is a fraction, e.g. 0.10.</summary>
+/// <summary>The values the Administrator can change (DECISIONS C8). Commission rate is a fraction, e.g. 0.10; arrival radius in meters (0 = off).</summary>
 public sealed record PlatformSettingsResponse(
     decimal CommissionRate,
     decimal LoadingFee,
     decimal RequiredDeposit,
-    decimal MatchingRadiusKm);
+    decimal MatchingRadiusKm,
+    decimal ArrivalRadiusMeters);

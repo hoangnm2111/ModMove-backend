@@ -29,6 +29,7 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
                o.sender_phone AS SenderPhone,
                o.pickup_note AS PickupNote,
                o.dropoff_note AS DropoffNote,
+               o.require_pickup_photos AS RequirePickupPhotos,
                o.estimated_distance_km AS EstimatedDistanceKm,
                o.estimated_duration_min AS EstimatedDurationMin,
                o.has_loading_service AS HasLoadingService,
@@ -227,7 +228,8 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
                 SqlHelpers.ToUtc(r.CreatedAt), SqlHelpers.ToUtc(r.DecidedAt), SqlHelpers.ToUtc(r.ProcessedAt))).ToList(),
             row.SenderName is null ? null : new DispatcherOrderSenderDetails(row.SenderName, row.SenderPhone ?? string.Empty),
             row.PickupNote,
-            row.DropoffNote);
+            row.DropoffNote,
+            row.RequirePickupPhotos);
     }
 
     private sealed class OrderRow
@@ -249,6 +251,7 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
         public string? SenderPhone { get; init; }
         public string? PickupNote { get; init; }
         public string? DropoffNote { get; init; }
+        public bool RequirePickupPhotos { get; init; } = true;
         public decimal EstimatedDistanceKm { get; init; }
         public int EstimatedDurationMin { get; init; }
         public bool HasLoadingService { get; init; }

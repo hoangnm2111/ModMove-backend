@@ -38,5 +38,6 @@ public sealed class ShippingOrderRepository(ApplicationDbContext dbContext)
         await Set.Where(o => o.OrderStatus == OrderStatus.Pending).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ShippingOrder>> GetDeliveredOrdersAsync(CancellationToken cancellationToken = default) =>
-        await Set.Where(o => o.OrderStatus == OrderStatus.Delivered && o.DeliveredAt != null).ToListAsync(cancellationToken);
+        // GB-23: also an order without delivered_at (put back to Delivered by hand), which CanBeAutoCompleted lets through.
+        await Set.Where(o => o.OrderStatus == OrderStatus.Delivered).ToListAsync(cancellationToken);
 }

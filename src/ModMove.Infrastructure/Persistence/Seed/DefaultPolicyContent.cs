@@ -8,11 +8,11 @@ internal static class DefaultPolicyContent
 {
     public const string Warranty = """
 1. MỤC ĐÍCH VÀ PHẠM VI BẢO VỆ
-ModMove cam kết bảo vệ tối đa quyền lợi và an toàn tài sản của Quý khách trong suốt quá trình vận chuyển đồ đạc, chuyển nhà, chuyển trọ. Đồ đạc có thể được chụp ảnh lúc lấy hàng làm bằng chứng và có quy trình đền bù minh bạch.
+ModMove cam kết bảo vệ tối đa quyền lợi và an toàn tài sản của Quý khách trong suốt quá trình vận chuyển đồ đạc, chuyển nhà, chuyển trọ. Khi đặt đơn, Quý khách chọn có hoặc không yêu cầu tài xế chụp ảnh đồ đạc lúc lấy hàng để duyệt, và có quy trình đền bù minh bạch.
 
 2. QUY TRÌNH KIỂM HÀNG VÀ DUYỆT ẢNH TRƯỚC KHI XE LĂN BÁNH
-- Khi bốc đồ lên xe: Tài xế có thể chụp tối đa 05 bức ảnh rõ nét hiện trạng đồ đạc đã xếp ngay ngắn trên thùng xe và gửi lên ứng dụng.
-- Khách hàng duyệt ảnh: Nếu tài xế gửi ảnh, chuyến xe chỉ bắt đầu di chuyển khi khách hàng bấm "Đồng ý" duyệt ảnh trên ứng dụng; nếu tài xế không gửi ảnh, xe bắt đầu chạy ngay. Khách hàng có quyền yêu cầu tài xế sắp xếp lại nếu thấy chèn ép, nguy cơ đổ vỡ (tối đa 5 lần chụp ảnh).
+- Khi bốc đồ lên xe: Nếu khách hàng chọn yêu cầu chụp ảnh khi đặt đơn, tài xế bắt buộc chụp từ 02 đến 05 bức ảnh rõ nét hiện trạng đồ đạc đã xếp ngay ngắn trên thùng xe và gửi lên ứng dụng.
+- Khách hàng duyệt ảnh: Với đơn có yêu cầu chụp ảnh, chuyến xe chỉ bắt đầu di chuyển khi khách hàng bấm "Đồng ý" duyệt ảnh trên ứng dụng; với đơn không yêu cầu, xe bắt đầu chạy ngay sau khi lấy hàng. Khách hàng có quyền yêu cầu tài xế sắp xếp lại nếu thấy chèn ép, nguy cơ đổ vỡ (tối đa 5 lần chụp ảnh).
 - Bàn giao tại điểm đến: Tài xế chụp 01 bức ảnh xác nhận giao hàng thành công tại địa chỉ trả hàng làm căn cứ đối chiếu.
 
 3. DANH MỤC HÀNG HÓA TUYỆT ĐỐI CẤM VẬN CHUYỂN
@@ -86,8 +86,8 @@ Báo giá cố định minh bạch: Cước tính theo bản đồ Google Maps. 
 5. QUY TRÌNH 6 BƯỚC THỰC HIỆN CHUYẾN XE
 - Bước 1: Tìm xe trong bán kính 5 km (tối đa 1 ngày, quá 1 ngày tự hủy và hoàn 100% tiền chuyển khoản).
 - Bước 2: Tài xế đến điểm hẹn trong phạm vi 500 mét và cập nhật trạng thái.
-- Bước 3: Bốc hàng lên xe, tài xế có thể chụp tối đa 05 bức ảnh hiện trạng gửi lên ứng dụng (không bắt buộc).
-- Bước 4: Nếu có ảnh, khách hàng kiểm tra ảnh trên ứng dụng và bấm "Đồng ý" duyệt ảnh thì xe mới được phép lăn bánh; không có ảnh thì xe lăn bánh ngay.
+- Bước 3: Bốc hàng lên xe; nếu khách chọn yêu cầu chụp ảnh khi đặt đơn, tài xế chụp từ 02 đến 05 bức ảnh hiện trạng gửi lên ứng dụng.
+- Bước 4: Với đơn có yêu cầu chụp ảnh, khách hàng kiểm tra ảnh trên ứng dụng và bấm "Đồng ý" duyệt ảnh thì xe mới được phép lăn bánh; đơn không yêu cầu thì xe lăn bánh ngay.
 - Bước 5: Vận chuyển và giao hàng (khách theo dõi xe chạy realtime trên bản đồ; tài xế chụp ảnh xác nhận giao hàng).
 - Bước 6: Hoàn tất chuyến đi (khách bấm xác nhận hoặc hệ thống tự động hoàn tất sau 24 giờ nếu không có khiếu nại).
 

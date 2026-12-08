@@ -43,5 +43,6 @@ public sealed record NearbyOrderDetailResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset MatchingExpiresAt,
     bool CanAccept,
-    string? IneligibleReason);
+    string? IneligibleReason,
+    bool RequirePickupPhotos = true); // DECISIONS 6.5: the customer will review at least 2 pickup photos
 
