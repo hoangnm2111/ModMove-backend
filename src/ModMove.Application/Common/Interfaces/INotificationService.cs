@@ -11,7 +11,7 @@ public sealed record OrderStatusUpdate(long OrderId, string OrderStatus);
 
 /// <summary>
 /// DECISIONS B17, 8.3: sends a notification both ways in one call: FCM to the user's app and SignalR NotificationReceived
-/// to every open connection of the user. Nothing is stored. Call it after SaveChangesAsync; whoever changes the state sends it.
+/// to every open connection of the user. The notification is also stored first (user_notifications) for the app's bell. Call it after SaveChangesAsync; whoever changes the state sends it.
 /// </summary>
 public interface INotificationService
 {

@@ -68,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<IMasterDataRepository, MasterDataRepository>();
         services.AddScoped<IDriverLocationLogRepository, DriverLocationLogRepository>();
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
+        services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
+        services.AddScoped<IRepository<UserNotification>>(sp => sp.GetRequiredService<IUserNotificationRepository>());
 
         services.AddHostedService<GpsLogCleanupJob>();
         services.AddHostedService<RefreshTokenCleanupJob>();

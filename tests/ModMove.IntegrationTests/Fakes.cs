@@ -422,6 +422,28 @@ internal sealed class InMemoryRefreshTokens : IRefreshTokenRepository
     public void Remove(RefreshToken aggregate) => Items.Remove(aggregate);
 }
 
+internal sealed class InMemoryUserNotifications : IUserNotificationRepository
+{
+    public List<UserNotification> Items { get; } = [];
+
+    public Task<int> MarkAllReadAsync(long userId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var unread = Items.Where(n => n.UserId == userId && !n.IsRead).ToList();
+        unread.ForEach(n => n.MarkRead(now));
+        return Task.FromResult(unread.Count);
+    }
+
+    public Task<UserNotification?> GetByIdAsync(long id, CancellationToken cancellationToken = default) => Task.FromResult(Items.FirstOrDefault(n => n.Id == id));
+    public void Add(UserNotification aggregate)
+    {
+        if (aggregate.Id == 0)
+            TestIds.Set(aggregate, Items.Count + 1);
+        Items.Add(aggregate);
+    }
+    public void Update(UserNotification aggregate) { }
+    public void Remove(UserNotification aggregate) => Items.Remove(aggregate);
+}
+
 internal sealed class CountingUnitOfWork : IUnitOfWork
 {
     public int Saves { get; private set; }

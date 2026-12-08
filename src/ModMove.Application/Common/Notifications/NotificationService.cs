@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using ModMove.Application.Common.Interfaces;
 using ModMove.Application.Common.Interfaces.Persistence;
@@ -14,9 +15,32 @@ internal sealed class NotificationService(
     IUserRepository users,
     ILogger<NotificationService> logger,
     IRealtimeNotifier? realtime = null,
-    IPushNotificationService? push = null) : INotificationService
+    IPushNotificationService? push = null,
+    IUserNotificationRepository? store = null,
+    IUnitOfWork? unitOfWork = null) : INotificationService
 {
     private static readonly TimeSpan PushTimeout = TimeSpan.FromSeconds(5); // the response must not wait on FCM
+
+    /// <summary>
+    /// Keeps the notification for the bell (B17) before it is sent, so a user who was offline still finds it. A failure
+    /// here is logged and swallowed like a failed send: the action that caused it is already saved.
+    /// </summary>
+    private async Task StoreAsync(long userId, Notification notification)
+    {
+        if (store is null || unitOfWork is null)
+            return;
+
+        try
+        {
+            var data = notification.Data is { Count: > 0 } ? JsonSerializer.Serialize(notification.Data) : null;
+            store.Add(UserNotification.Create(userId, notification.Type, notification.Title, notification.Body, data));
+            await unitOfWork.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Storing notification {Type} for user {UserId} failed", notification.Type, userId);
+        }
+    }
 
     public async Task NotifyDispatchersAsync(Notification notification, CancellationToken cancellationToken)
     {
@@ -63,6 +87,8 @@ internal sealed class NotificationService(
 
     public async Task NotifyAsync(long userId, Notification notification, CancellationToken cancellationToken)
     {
+        await StoreAsync(userId, notification);
+
         if (realtime is not null)
         {
             try

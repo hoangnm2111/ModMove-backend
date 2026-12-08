@@ -36,6 +36,8 @@ Danh sách endpoint đã có và bảng mã lỗi, cho nhóm web/mobile và cho 
 | GET | `api/account/profile` | Đã đăng nhập | Hồ sơ của chính mình |
 | PUT | `api/account/profile` | Đã đăng nhập | `{ fullName, phoneNumber }` → 204. Số điện thoại của tài khoản khác → 409 `PHONE_TAKEN` (GB-01, MSG18) |
 | PUT | `api/account/fcmtoken` | Chỉ app (web không dùng FCM, 9.2) | `{ token }` → 204; mỗi tài khoản giữ một token, máy đăng ký sau cùng thắng |
+| GET | `api/account/notifications` | Đã đăng nhập | Chuông của app Customer và Driver (B17) → `{ items: [{ id, type, title, body, data, createdAt, isRead }], unreadCount }`. `items` là 100 thông báo mới nhất, mới trước; `data` là các khóa như bản SignalR (`orderId`, ...) hoặc `null`; `unreadCount` đếm cả bảng. Mỗi `NotifyAsync` đều được lưu, nên thông báo nhận lúc app tắt hay mất mạng vẫn có ở đây |
+| POST | `api/account/notifications/read` | Đã đăng nhập | Không body → 204. Đánh dấu mọi thông báo của mình là đã đọc (app gọi khi mở danh sách); chuông về 0 |
 | POST | `api/account/password` | Đã đăng nhập | `{ currentPassword, newPassword }` → 204; thu hồi mọi refresh token, mọi máy (cả máy đang dùng) phải đăng nhập lại |
 | POST | `api/account/logout` | Đã đăng nhập | App: `{ fcmToken }`; web: không body → 204. Thu hồi mọi refresh token (9.1); chỉ xóa FCM token khi `fcmToken` gửi lên đúng là token đang lưu, máy đăng ký sau vẫn nhận thông báo (9.2) |
 | DELETE | `api/customer/account` | Customer | 204; tài khoản thành `Inactive`. Còn đơn chưa xong → `ACCOUNT_HAS_OPEN_ORDERS`; còn khoản hoàn đang mở → `ACCOUNT_HAS_OPEN_REFUNDS` (B8) |
