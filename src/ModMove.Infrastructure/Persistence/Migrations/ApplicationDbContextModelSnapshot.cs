@@ -1325,6 +1325,10 @@ namespace ModMove.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(15)")
                         .HasColumnName("receiver_phone");
 
+                    b.Property<bool>("RequirePickupPhotos")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("require_pickup_photos");
+
                     b.Property<int>("RowVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("int")

@@ -106,6 +106,30 @@ public class AdminCommandValidatorTests
         Assert.True(result.Errors.Count > 0);
     }
 
+    [Theory]
+    [InlineData(0)]       // GB-52: 0 = the driver app does not check the distance
+    [InlineData(500)]
+    [InlineData(500_000)] // 500 km, the highest value allowed
+    public void UpdatePlatformSettings_arrival_radius_from_0_to_500_km_is_valid(decimal meters)
+    {
+        var result = new UpdatePlatformSettingsCommandValidator()
+            .TestValidate(new UpdatePlatformSettingsCommand(null, null, null, null, meters));
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(500_001)]
+    [InlineData(10.5)] // whole meters only
+    public void UpdatePlatformSettings_arrival_radius_outside_0_to_500_km_or_not_whole_fails(decimal meters)
+    {
+        var result = new UpdatePlatformSettingsCommandValidator()
+            .TestValidate(new UpdatePlatformSettingsCommand(null, null, null, null, meters));
+
+        result.ShouldHaveValidationErrorFor(x => x.ArrivalRadiusMeters!.Value);
+    }
+
     // ==========================================
     // 3. CreateMasterDataItemCommandValidator
     // ==========================================

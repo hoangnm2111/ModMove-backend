@@ -22,6 +22,10 @@ internal sealed class OrderSettlement(IPlatformSettings settings, IDriverWalletR
             throw new InvalidOperationException($"Order {order.Id} must be completed before its wallet is settled.");
         var driverProfileId = order.DriverProfileId
             ?? throw new InvalidOperationException($"Completed order {order.Id} has no driver.");
+        // An order put back to Delivered by hand after it completed was settled then; paying it twice would also break
+        // the unique (order, type) wallet entry and fail the whole save.
+        if (await wallets.HasOrderSettlementAsync(order.Id, cancellationToken))
+            return;
         // Every approved driver has a wallet (created on the first approval), so a missing one is a data error.
         var wallet = await wallets.GetByDriverProfileIdAsync(driverProfileId, cancellationToken)
             ?? throw new InvalidOperationException($"Driver profile {driverProfileId} has no wallet.");

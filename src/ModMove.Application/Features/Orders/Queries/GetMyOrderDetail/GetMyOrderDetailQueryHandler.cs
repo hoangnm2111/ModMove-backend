@@ -18,6 +18,7 @@ internal sealed class GetMyOrderDetailQueryHandler(
                o.pickup_address AS PickupAddress, o.dropoff_address AS DropoffAddress, vt.name AS VehicleTypeName,
                o.receiver_name AS ReceiverName, o.receiver_phone AS ReceiverPhone,
                o.sender_name AS SenderName, o.sender_phone AS SenderPhone, o.pickup_note AS PickupNote, o.dropoff_note AS DropoffNote,
+               o.require_pickup_photos AS RequirePickupPhotos,
                o.estimated_distance_km AS EstimatedDistanceKm, o.estimated_duration_min AS EstimatedDurationMin,
                o.has_loading_service AS HasLoadingService, o.distance_fee AS DistanceFee, o.service_fee AS ServiceFee,
                o.discount_amount AS DiscountAmount, o.total_fee AS TotalFee, o.payment_method AS PaymentMethod,
@@ -104,7 +105,7 @@ internal sealed class GetMyOrderDetailQueryHandler(
             history.Select(h => new StatusHistoryResponse(h.FromStatus, h.ToStatus, h.ChangedByRole, h.Note, CustomerAccess.Utc(h.ChangedAt))).ToList(),
             // A cancelled order cannot be paid any more, even while its last link is still alive.
             o.CouponCode, pay is null || o.OrderStatus == "Cancelled" ? null : ToPayment(pay), o.PendingDriverIncidentId,
-            o.SenderName, o.SenderPhone, o.PickupNote, o.DropoffNote);
+            o.SenderName, o.SenderPhone, o.PickupNote, o.DropoffNote, o.RequirePickupPhotos);
     }
 
     private PaymentResponse ToPayment(PaymentRow row)
@@ -130,6 +131,7 @@ internal sealed class GetMyOrderDetailQueryHandler(
         public string? SenderPhone { get; init; }
         public string? PickupNote { get; init; }
         public string? DropoffNote { get; init; }
+        public bool RequirePickupPhotos { get; init; } = true;
         public decimal EstimatedDistanceKm { get; init; }
         public int EstimatedDurationMin { get; init; }
         public bool HasLoadingService { get; init; }

@@ -24,6 +24,7 @@ internal sealed class UpdatePlatformSettingsCommandHandler(
         if (request.LoadingFee is { } loadingFee) requested[SettingKeys.LoadingFee] = loadingFee;
         if (request.RequiredDeposit is { } requiredDeposit) requested[SettingKeys.RequiredDeposit] = requiredDeposit;
         if (request.MatchingRadiusKm is { } radius) requested[SettingKeys.MatchingRadiusKm] = radius;
+        if (request.ArrivalRadiusMeters is { } arrival) requested[SettingKeys.ArrivalRadiusMeters] = arrival;
 
         var rows = (await settings.GetByKeysAsync([.. requested.Keys], cancellationToken))
             .ToDictionary(s => s.SettingKey);

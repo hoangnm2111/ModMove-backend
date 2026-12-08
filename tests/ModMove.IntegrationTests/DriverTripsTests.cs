@@ -60,7 +60,8 @@ public class DriverTripsTests
         public ShippingOrder AcceptedOrder(
             PaymentMethod method = PaymentMethod.PayOS,
             PayerRole? payer = null,
-            long? driverProfileId = null)
+            long? driverProfileId = null,
+            bool requirePickupPhotos = true)
         {
             var order = ShippingOrder.Create(
                 "MM20261108001", Customer.Id, vehicleTypeId: 1, couponId: null,
@@ -69,7 +70,8 @@ public class DriverTripsTests
                 distanceFee: 200_000m, serviceFee: 50_000m, discountAmount: 20_000m,
                 method, method == PaymentMethod.Cash ? (payer ?? PayerRole.Sender) : null,
                 CargoDetail.Create("FURNITURE", 2, 80, 120, 60, 60, [Photo1], "Hàng dễ vỡ"),
-                TestApp.Start);
+                TestApp.Start,
+                requirePickupPhotos: requirePickupPhotos);
             if (method == PaymentMethod.PayOS)
                 order.MarkPaid(TestApp.Start);
 
@@ -177,7 +179,7 @@ public class DriverTripsTests
     public async Task ConfirmPickup_without_photos_starts_the_trip_and_asks_the_customer_nothing_6_5()
     {
         var s = new Setup();
-        var order = s.AcceptedOrder();
+        var order = s.AcceptedOrder(requirePickupPhotos: false); // the customer chose not to review the cargo
         order.ConfirmArrival(s.Driver.Id, TestApp.Start);
 
         await s.App.Sender.Send(new ConfirmPickupCommand(order.Id, []));
@@ -185,6 +187,21 @@ public class DriverTripsTests
         Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
         Assert.Contains(s.App.Realtime.Sent, m => m.EventName == RealtimeEvents.OrderStatusChanged && m.Id == order.Id.ToString());
         Assert.DoesNotContain(s.App.Realtime.Sent, m => m.Payload is Notification { Type: "PICKUP_PHOTOS_TO_REVIEW" });
+    }
+
+    [Fact]
+    public async Task ConfirmPickup_without_photos_is_refused_when_the_customer_asked_for_them_GB11_6_5()
+    {
+        var s = new Setup();
+        var order = s.AcceptedOrder();
+        order.ConfirmArrival(s.Driver.Id, TestApp.Start);
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            s.App.Sender.Send(new ConfirmPickupCommand(order.Id, [Photo1])));
+
+        Assert.Equal("PICKUP_PHOTOS_REQUIRED", error.Code);
+        Assert.Equal(OrderStatus.Arrived, order.OrderStatus);
+        Assert.Equal(0, s.App.UnitOfWork.Saves);
     }
 
     [Fact]

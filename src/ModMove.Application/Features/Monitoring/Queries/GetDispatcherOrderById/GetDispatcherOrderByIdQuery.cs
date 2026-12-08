@@ -49,7 +49,8 @@ public sealed record DispatcherOrderDetailResponse(
     IReadOnlyList<DispatcherOrderRefundItem> Refunds,
     DispatcherOrderSenderDetails? Sender = null,
     string? PickupNote = null,
-    string? DropoffNote = null);
+    string? DropoffNote = null,
+    bool RequirePickupPhotos = true); // DECISIONS 6.5: the customer's booking choice
 
 /// <summary>Who hands the goods over at pickup; null on orders booked before the sender was asked for.</summary>
 public sealed record DispatcherOrderSenderDetails(

@@ -9,16 +9,18 @@ public class ShippingOrderTests
     private static readonly DateTimeOffset Now = new(2026, 10, 20, 8, 0, 0, TimeSpan.Zero);
 
     private static ShippingOrder NewOrder(
-        PaymentMethod method = PaymentMethod.PayOS, PayerRole? payer = null, decimal distanceFee = 200_000, decimal serviceFee = 0) =>
+        PaymentMethod method = PaymentMethod.PayOS, PayerRole? payer = null, decimal distanceFee = 200_000, decimal serviceFee = 0,
+        bool requirePickupPhotos = true) =>
         ShippingOrder.Create(
             "MM20261020001", customerId: 1, vehicleTypeId: 1, couponId: null,
             "A", 10.1m, 106.1m, "B", 10.2m, 106.2m, "Receiver", "0900000009",
             12.5m, 30, hasLoadingService: serviceFee > 0, distanceFee, serviceFee, discountAmount: 20_000,
-            method, payer, CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, ["a.jpg"], null), Now);
+            method, payer, CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, ["a.jpg"], null), Now,
+            requirePickupPhotos: requirePickupPhotos);
 
-    private static ShippingOrder AcceptedOrder(decimal distanceFee = 200_000, decimal serviceFee = 0)
+    private static ShippingOrder AcceptedOrder(decimal distanceFee = 200_000, decimal serviceFee = 0, bool requirePickupPhotos = true)
     {
-        var order = NewOrder(distanceFee: distanceFee, serviceFee: serviceFee);
+        var order = NewOrder(distanceFee: distanceFee, serviceFee: serviceFee, requirePickupPhotos: requirePickupPhotos);
         order.Accept(driverProfileId: 5, driverUserId: 9, Now);
         return order;
     }
@@ -147,9 +149,44 @@ public class ShippingOrderTests
     }
 
     [Fact]
-    public void ConfirmPickup_with_no_photos_starts_the_trip_without_a_review_6_5()
+    public void New_order_asks_for_pickup_photos_unless_the_customer_declines_6_5()
+    {
+        Assert.True(NewOrder().RequirePickupPhotos);
+        Assert.False(NewOrder(requirePickupPhotos: false).RequirePickupPhotos);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ConfirmPickup_needs_two_photos_when_the_customer_asked_for_them_GB11_6_5(int count)
     {
         var order = AcceptedOrder();
+        order.ConfirmArrival(9, Now);
+
+        var error = Assert.Throws<DomainException>(() =>
+            order.ConfirmPickup(Enumerable.Range(1, count).Select(i => $"{i}.jpg"), 9, Now));
+
+        Assert.Equal("PICKUP_PHOTOS_REQUIRED", error.Code);
+        Assert.Equal(OrderStatus.Arrived, order.OrderStatus);
+        Assert.Null(order.Proof);
+    }
+
+    [Fact]
+    public void ConfirmPickup_with_two_photos_waits_for_the_customer_review_GB26()
+    {
+        var order = AcceptedOrder();
+        order.ConfirmArrival(9, Now);
+
+        order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
+
+        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
+        Assert.Equal(ProofStatus.Pending, order.Proof!.ProofStatus);
+    }
+
+    [Fact]
+    public void ConfirmPickup_without_the_review_starts_the_trip_with_no_photos_6_5()
+    {
+        var order = AcceptedOrder(requirePickupPhotos: false);
         order.ConfirmArrival(9, Now);
 
         order.ConfirmPickup([], 9, Now);
@@ -165,26 +202,27 @@ public class ShippingOrderTests
     }
 
     [Fact]
-    public void ConfirmPickup_with_one_photo_waits_for_the_customer_review_6_5()
+    public void ConfirmPickup_without_the_review_keeps_photos_the_driver_took_but_does_not_wait_6_5()
     {
-        var order = AcceptedOrder();
+        var order = AcceptedOrder(requirePickupPhotos: false);
         order.ConfirmArrival(9, Now);
 
-        order.ConfirmPickup(["only-one.jpg"], 9, Now);
+        order.ConfirmPickup(["1.jpg"], 9, Now);
 
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Equal(ProofStatus.Pending, order.Proof!.ProofStatus);
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
+        Assert.Equal(["1.jpg"], order.Proof!.PickupPhotoUrls!);
+        Assert.Throws<DomainException>(() => order.ApprovePickupEvidence(customerId: 1, Now));
     }
 
     [Fact]
-    public void ConfirmPickup_after_a_rejection_needs_at_least_one_new_photo_6_5()
+    public void ConfirmPickup_after_a_rejection_needs_two_new_photos_6_3()
     {
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
-        order.ConfirmPickup(["1.jpg"], 9, Now);
+        order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
         order.RejectPickupEvidence("blurry", customerId: 1);
 
-        var error = Assert.Throws<DomainException>(() => order.ConfirmPickup([], 9, Now));
+        var error = Assert.Throws<DomainException>(() => order.ConfirmPickup(["3.jpg"], 9, Now));
 
         Assert.Equal("PICKUP_PHOTOS_REQUIRED", error.Code);
         Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
@@ -235,6 +273,18 @@ public class ShippingOrderTests
     }
 
     [Fact]
+    public void Delivered_order_without_a_delivery_time_is_auto_completed_GB23()
+    {
+        // Data put back to Delivered by hand: there is no complaint window left to wait for.
+        var order = AcceptedOrder();
+        typeof(ShippingOrder).GetProperty("OrderStatus")!.SetValue(order, OrderStatus.Delivered);
+
+        Assert.Null(order.DeliveredAt);
+        Assert.False(order.CanReceiveComplaint(Now));
+        Assert.True(order.CanBeAutoCompleted(Now));
+    }
+
+    [Fact]
     public void Completed_order_cannot_be_cancelled()
     {
         var order = AcceptedOrder();
@@ -273,19 +323,23 @@ public class ShippingOrderTests
     }
 
     [Fact]
-    public void New_driver_after_a_rejection_and_reassignment_may_start_without_photos_7_2()
+    public void New_driver_after_a_reassignment_follows_the_customer_choice_7_2()
     {
-        var order = AcceptedOrder();
-        order.ConfirmArrival(9, Now);
-        order.ConfirmPickup(["1.jpg"], 9, Now);
-        order.RejectPickupEvidence("blurry", customerId: 1);
+        var reviewed = AcceptedOrder();
+        reviewed.ConfirmArrival(9, Now);
+        reviewed.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
+        reviewed.RejectPickupEvidence("blurry", customerId: 1);
+        reviewed.ReassignDriver(newDriverProfileId: 7, dispatcherId: 3, note: "breakdown");
+        reviewed.ConfirmArrival(11, Now);
+        Assert.Equal("PICKUP_PHOTOS_REQUIRED", Assert.Throws<DomainException>(() => reviewed.ConfirmPickup([], 11, Now)).Code);
 
-        order.ReassignDriver(newDriverProfileId: 7, dispatcherId: 3, note: "breakdown");
-        order.ConfirmArrival(11, Now);
-        order.ConfirmPickup([], 11, Now);
-
-        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
-        Assert.Equal(ProofStatus.Verified, order.Proof!.ProofStatus);
+        var unreviewed = AcceptedOrder(requirePickupPhotos: false);
+        unreviewed.ConfirmArrival(9, Now);
+        unreviewed.ConfirmPickup([], 9, Now);
+        unreviewed.ReassignDriver(newDriverProfileId: 7, dispatcherId: 3, note: "breakdown");
+        unreviewed.ConfirmArrival(11, Now);
+        unreviewed.ConfirmPickup([], 11, Now);
+        Assert.Equal(OrderStatus.InTransit, unreviewed.OrderStatus);
     }
 
     [Fact]
