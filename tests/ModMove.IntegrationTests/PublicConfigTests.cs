@@ -8,9 +8,10 @@ namespace ModMove.IntegrationTests;
 /// <summary>GET api/public/config: the numbers the web and the apps show, read from the Administrator's settings and BusinessRules.</summary>
 public class PublicConfigTests
 {
-    private static TestApp App(string loadingFee = "200000", string deposit = "200000", string radius = "5")
+    private static TestApp App(string loadingFee = "200000", string deposit = "200000", string radius = "5", string arrivalRadius = "500")
     {
         var app = new TestApp();
+        app.Settings.Add(PlatformSetting.Create(SettingKeys.ArrivalRadiusMeters, arrivalRadius, TestApp.Start));
         app.Settings.Add(PlatformSetting.Create(SettingKeys.LoadingFee, loadingFee, TestApp.Start));
         app.Settings.Add(PlatformSetting.Create(SettingKeys.RequiredDeposit, deposit, TestApp.Start));
         app.Settings.Add(PlatformSetting.Create(SettingKeys.MatchingRadiusKm, radius, TestApp.Start));
@@ -25,6 +26,16 @@ public class PublicConfigTests
         Assert.Equal(250_000m, config.LoadingFee);
         Assert.Equal(300_000m, config.RequiredDeposit);
         Assert.Equal(7m, config.MatchingRadiusKm);
+    }
+
+    [Theory]
+    [InlineData("0", 0)]       // GB-52: 0 = the driver app does not check the distance
+    [InlineData("1200", 1200)]
+    public async Task Arrival_radius_comes_from_the_administrator_setting_GB_52(string stored, int expected)
+    {
+        var rules = (await App(arrivalRadius: stored).Sender.Send(new GetPublicConfigQuery())).Rules;
+
+        Assert.Equal(expected, rules.ArrivalRadiusMeters);
     }
 
     [Fact]
@@ -45,8 +56,8 @@ public class PublicConfigTests
         Assert.Equal((5, 5, 500), (rules.MaxCargoPhotos, rules.MaxPhotoSizeMb, rules.MaxOrderNoteLength));
         Assert.Equal((1440, 30, 10), (rules.MatchingTimeoutMinutes, rules.UnpaidPaymentMinutes, rules.PayOsCodeMinutes));
         Assert.Equal((24, 24, 24), (rules.ComplaintWindowHours, rules.RatingWindowHours, rules.AutoCompleteHours));
-        Assert.Equal((0, 5, 5), (rules.MinPickupPhotos, rules.MaxPickupSubmissions, rules.MaxEvidencePhotos));
-        Assert.Equal(500, rules.ArrivalRadiusMeters);
+        Assert.Equal((2, 5, 5), (rules.MinPickupPhotos, rules.MaxPickupSubmissions, rules.MaxEvidencePhotos));
+        Assert.Equal(500, rules.ArrivalRadiusMeters); // the seeded ARRIVAL_RADIUS_M
         Assert.Equal((8, 20), (rules.PasswordMinLength, rules.PasswordMaxLength));
         Assert.Equal((5, 5, 10), (rules.OtpLifetimeMinutes, rules.MaxFailedLogins, rules.LoginLockMinutes));
     }
@@ -64,7 +75,8 @@ public class PublicConfigTests
     {
         var get = typeof(ModMove.WebApi.Controllers.Public.ConfigController).GetMethod(nameof(ModMove.WebApi.Controllers.Public.ConfigController.Get))!;
 
-        Assert.Equal(60, ((Microsoft.AspNetCore.Mvc.ResponseCacheAttribute)get.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.ResponseCacheAttribute), false).Single()).Duration);
+        // 5 s: the driver app re-reads the arrival radius every few seconds, so the Administrator's change arrives without a restart (GB-52).
+        Assert.Equal(5, ((Microsoft.AspNetCore.Mvc.ResponseCacheAttribute)get.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.ResponseCacheAttribute), false).Single()).Duration);
         Assert.Empty(get.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true));
     }
 }

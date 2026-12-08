@@ -60,7 +60,9 @@ public sealed record DriverTripDetailResponse(
     // DECISIONS 7.2, GB-37: the trip now belongs to another driver. Everything after ReassignedAt is left out:
     // OrderStatus is the status at the reassignment, no earnings, phones, proof, rating or later history.
     bool ReassignedAway = false,
-    DateTimeOffset? ReassignedAt = null);
+    DateTimeOffset? ReassignedAt = null,
+    // DECISIONS 6.5: the customer asked for pickup photos (at least 2, reviewed before the trip starts).
+    bool RequirePickupPhotos = true);
 
 public sealed record DriverTripCargoResponse(
     string CargoType,

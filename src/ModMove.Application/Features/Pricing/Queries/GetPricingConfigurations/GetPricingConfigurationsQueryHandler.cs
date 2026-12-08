@@ -31,7 +31,8 @@ internal sealed class GetPricingConfigurationsQueryHandler(ISqlConnectionFactory
             await platformSettings.GetDecimalAsync(SettingKeys.CommissionRate, cancellationToken),
             await platformSettings.GetDecimalAsync(SettingKeys.LoadingFee, cancellationToken),
             await platformSettings.GetDecimalAsync(SettingKeys.RequiredDeposit, cancellationToken),
-            await platformSettings.GetDecimalAsync(SettingKeys.MatchingRadiusKm, cancellationToken));
+            await platformSettings.GetDecimalAsync(SettingKeys.MatchingRadiusKm, cancellationToken),
+            await platformSettings.GetDecimalAsync(SettingKeys.ArrivalRadiusMeters, cancellationToken));
 
         return new PricingConfigurationResponse(vehicleTypes, settings);
     }

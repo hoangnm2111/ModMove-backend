@@ -239,5 +239,24 @@ public class AutoCompleteDeliveredOrdersJobTests
 
         Assert.IsType<AutoCompleteDeliveredOrdersCommand>(command);
     }
-}
 
+    [Fact]
+    public async Task Order_set_back_to_Delivered_after_it_was_settled_completes_without_paying_again_GB23()
+    {
+        // Seen in demo data: a completed order put back to Delivered by hand, with no delivered_at.
+        var (app, customer, driver, profile, wallet) = CreateSetup();
+        var order = AddDeliveredOrder(
+            app, customer.Id, profile.Id, driver.Id, "MM20261019009", PaymentMethod.PayOS, deliveredAt: Now.AddHours(-30));
+        await app.Sender.Send(new AutoCompleteDeliveredOrdersCommand());
+        var earnings = wallet.EarningsBalance;
+        var entries = wallet.Transactions.Count;
+        typeof(ShippingOrder).GetProperty("OrderStatus")!.SetValue(order, OrderStatus.Delivered);
+        typeof(ShippingOrder).GetProperty("DeliveredAt")!.SetValue(order, null);
+
+        var count = await app.Sender.Send(new AutoCompleteDeliveredOrdersCommand());
+
+        Assert.Equal(1, count);
+        Assert.Equal(OrderStatus.Completed, order.OrderStatus);
+        Assert.Equal((earnings, entries), (wallet.EarningsBalance, wallet.Transactions.Count));
+    }
+}

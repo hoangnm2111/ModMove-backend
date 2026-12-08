@@ -63,7 +63,7 @@ public class PricingTests
             VehicleTypes.Add(vanType);
 
             // Same values the seed writes.
-            foreach (var (key, value) in new[] { ("COMMISSION_RATE", "0.10"), ("LOADING_FEE", "100000"), ("REQUIRED_DEPOSIT", "200000"), ("MATCHING_RADIUS_KM", "5") })
+            foreach (var (key, value) in new[] { ("COMMISSION_RATE", "0.10"), ("LOADING_FEE", "100000"), ("REQUIRED_DEPOSIT", "200000"), ("MATCHING_RADIUS_KM", "5"), ("ARRIVAL_RADIUS_M", "500") })
                 Settings.Add(PlatformSetting.Create(key, value, TestApp.Start));
 
             Sender = new ServiceCollection()
@@ -111,6 +111,7 @@ public class PricingTests
         Assert.Equal(100_000m, response.Settings.LoadingFee);
         Assert.Equal(200_000m, response.Settings.RequiredDeposit);
         Assert.Equal(5m, response.Settings.MatchingRadiusKm);
+        Assert.Equal(500m, response.Settings.ArrivalRadiusMeters);
     }
 
     [Fact]
@@ -203,6 +204,21 @@ public class PricingTests
         Assert.Equal("150000", app.Setting("LOADING_FEE"));
         Assert.Equal("7.5", app.Setting("MATCHING_RADIUS_KM"));
         Assert.Equal("200000", app.Setting("REQUIRED_DEPOSIT")); // null = untouched
+        Assert.Equal(1, app.UnitOfWork.Saves);
+    }
+
+    [Theory]
+    [InlineData(0, "0")]        // GB-52: 0 = drivers confirm from anywhere (demo)
+    [InlineData(1500, "1500")]
+    public async Task Arrival_radius_is_stored_alone_and_leaves_the_other_settings_GB_52(decimal meters, string stored)
+    {
+        var app = new PricingApp();
+        app.Orders.HasOrdersInProgress = true; // not locked like the commission rate: it only changes what the app checks
+
+        await app.Sender.Send(new UpdatePlatformSettingsCommand(null, null, null, null, meters));
+
+        Assert.Equal(stored, app.Setting("ARRIVAL_RADIUS_M"));
+        Assert.Equal("5", app.Setting("MATCHING_RADIUS_KM"));
         Assert.Equal(1, app.UnitOfWork.Saves);
     }
 

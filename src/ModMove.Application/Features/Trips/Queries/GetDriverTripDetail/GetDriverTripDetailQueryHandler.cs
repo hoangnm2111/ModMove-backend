@@ -93,6 +93,7 @@ internal static class DriverTripDetailReader
                o.sender_phone AS SenderPhone,
                o.pickup_note AS PickupNote,
                o.dropoff_note AS DropoffNote,
+               o.require_pickup_photos AS RequirePickupPhotos,
                o.distance_fee AS DistanceFee,
                o.service_fee AS ServiceFee,
                o.discount_amount AS DiscountAmount,
@@ -295,7 +296,8 @@ internal static class DriverTripDetailReader
             o.SenderName,
             o.SenderPhone,
             o.PickupNote,
-            o.DropoffNote);
+            o.DropoffNote,
+            RequirePickupPhotos: o.RequirePickupPhotos);
     }
 
     /// <summary>
@@ -356,7 +358,8 @@ internal static class DriverTripDetailReader
         o.PickupNote,
         o.DropoffNote,
         ReassignedAway: true,
-        ReassignedAt: SqlHelpers.ToUtc(reassignedAt));
+        ReassignedAt: SqlHelpers.ToUtc(reassignedAt),
+        RequirePickupPhotos: o.RequirePickupPhotos);
 
     private static DriverTripCargoResponse Cargo(CargoRow c, IFileStorage storage) => new(
         c.CargoType,
@@ -408,6 +411,7 @@ internal static class DriverTripDetailReader
         public string? SenderPhone { get; init; }
         public string? PickupNote { get; init; }
         public string? DropoffNote { get; init; }
+        public bool RequirePickupPhotos { get; init; } = true;
         public decimal DistanceFee { get; init; }
         public decimal ServiceFee { get; init; }
         public decimal DiscountAmount { get; init; }
