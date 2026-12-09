@@ -68,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<IMasterDataRepository, MasterDataRepository>();
         services.AddScoped<IDriverLocationLogRepository, DriverLocationLogRepository>();
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
+        services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
+        services.AddScoped<IRepository<UserNotification>>(sp => sp.GetRequiredService<IUserNotificationRepository>());
 
         services.AddHostedService<GpsLogCleanupJob>();
         services.AddHostedService<RefreshTokenCleanupJob>();
@@ -110,6 +112,12 @@ public static class DependencyInjection
             services.AddHttpClient(nameof(IMapProxy), c => c.Timeout = TimeSpan.FromSeconds(10)).RemoveAllLoggers();
             services.AddTransient<IMapProxy>(sp => new MapVinaProxy(
                 sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IMapProxy)), mapVina, sp.GetRequiredService<IMemoryCache>()));
+            // Address suggestions for the booking form: short timeout, so a slow MapVina never stalls typing.
+            services.AddHttpClient(nameof(IPlaceSearch), c => c.Timeout = TimeSpan.FromSeconds(5)).RemoveAllLoggers();
+            services.AddSingleton<PlaceSearchBudget>();
+            services.AddTransient<IPlaceSearch>(sp => new MapVinaPlaceSearch(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IPlaceSearch)), mapVina,
+                sp.GetRequiredService<IMemoryCache>(), sp.GetRequiredService<PlaceSearchBudget>()));
             services.AddTransient<IMapService>(sp => new CachedMapService(
                 new MapVinaMapService(sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IMapService)), mapVina),
                 sp.GetRequiredService<IMemoryCache>()));
@@ -118,6 +126,7 @@ public static class DependencyInjection
         {
             services.AddSingleton<IMapService, NotConfiguredMapService>();
             services.AddSingleton<IMapProxy, NotConfiguredMapProxy>();
+            services.AddSingleton<IPlaceSearch, NotConfiguredPlaceSearch>();
         }
 
         // Cloudinary (GB-06): image uploads and the "is this URL ours" check used by validators. Same stand-in rule.
