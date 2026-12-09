@@ -15,6 +15,8 @@ public static class AuthRateLimit
     public const string Policy = "auth";
     public const string UserPolicy = "per-user";
     public const int PermitsPerMinute = 10;
+    public const string PlacesPolicy = "places";
+    public const int PlacesPermitsPerMinute = 60;
 
     /// <summary>One bucket per user per endpoint: customers behind one IP do not share it, and one endpoint does not use up another.</summary>
     public static string UserPartitionKey(HttpContext http) =>
@@ -28,6 +30,10 @@ public static class AuthRateLimit
             options.AddPolicy(Policy, http => RateLimitPartition.GetFixedWindowLimiter(
                 http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = PermitsPerMinute, Window = TimeSpan.FromMinutes(1) }));
+
+            options.AddPolicy(PlacesPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+                http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = PlacesPermitsPerMinute, Window = TimeSpan.FromMinutes(1) }));
 
             options.AddPolicy(UserPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
                 UserPartitionKey(http),

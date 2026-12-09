@@ -97,6 +97,19 @@ public interface IMapService
     Task<RouteInfo> GetRouteAsync(GeoPoint from, GeoPoint to, CancellationToken cancellationToken);
 }
 
+/// <summary>One address suggestion for the booking form: a label the customer reads and the point it stands for.</summary>
+public sealed record PlaceSuggestion(string Address, decimal Latitude, decimal Longitude);
+
+/// <summary>
+/// Address suggestions while the customer types (DECISIONS 3.4). MapVina Search v2 on the server, so the key never reaches
+/// the browser or the phone. Throws when the suggestions cannot be given (outage, key not set, daily budget reserved for
+/// fare estimates); the apps then fall back to their own source and the customer can still type the whole address.
+/// </summary>
+public interface IPlaceSearch
+{
+    Task<IReadOnlyList<PlaceSuggestion>> SearchAsync(string query, CancellationToken cancellationToken);
+}
+
 /// <summary>A MapVina map file (style, TileJSON, sprite, glyphs or a vector tile) already stripped of the API key.</summary>
 public sealed record MapProxyResponse(byte[] Content, string ContentType, TimeSpan MaxAge);
 
