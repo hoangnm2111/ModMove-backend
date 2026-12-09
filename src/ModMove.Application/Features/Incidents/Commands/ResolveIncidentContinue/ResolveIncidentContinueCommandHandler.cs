@@ -30,7 +30,7 @@ internal sealed class ResolveIncidentContinueCommandHandler(
         var order = await orders.GetWithProofAsync(incident.OrderId, cancellationToken)
             ?? throw new NotFoundException(nameof(ShippingOrder), incident.OrderId);
 
-        order.EnsureTripCanContinue(); // ORDER_NOT_ACTIVE, PICKUP_PHOTO_LIMIT
+        order.EnsureTripCanContinue(); // ORDER_NOT_ACTIVE
 
         var reason = request.Reason.Trim();
         incident.Resolve(IncidentDecision.ContinueTrip, reason, dispatcher.Id, clock.GetUtcNow());

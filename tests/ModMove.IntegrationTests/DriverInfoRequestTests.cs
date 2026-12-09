@@ -47,7 +47,6 @@ public class DriverInfoRequestTests
         order.Accept(profile.Id, driver.Id, TestApp.Start);
         order.ConfirmArrival(driver.Id, TestApp.Start);
         order.ConfirmPickup([Photo, Photo], driver.Id, TestApp.Start);
-        order.ApprovePickupEvidence(customer.Id, TestApp.Start);
         order.Deliver(Photo, driver.Id, TestApp.Start);
         app.Orders.Add(order);
 

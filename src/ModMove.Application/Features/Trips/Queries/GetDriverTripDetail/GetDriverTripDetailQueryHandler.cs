@@ -93,7 +93,6 @@ internal static class DriverTripDetailReader
                o.sender_phone AS SenderPhone,
                o.pickup_note AS PickupNote,
                o.dropoff_note AS DropoffNote,
-               o.require_pickup_photos AS RequirePickupPhotos,
                o.distance_fee AS DistanceFee,
                o.service_fee AS ServiceFee,
                o.discount_amount AS DiscountAmount,
@@ -153,8 +152,6 @@ internal static class DriverTripDetailReader
     private const string ProofSql = """
         SELECT pickup_photo_urls AS PickupPhotoUrls,
                proof_status AS ProofStatus,
-               pickup_submission_count AS PickupSubmissionCount,
-               rejection_reason AS RejectionReason,
                delivery_photo_url AS DeliveryPhotoUrl,
                delivery_completion_time AS DeliveryCompletionTime
         FROM proof_of_deliveries
@@ -283,9 +280,6 @@ internal static class DriverTripDetailReader
                 : new DriverTripProofResponse(
                     SqlHelpers.ParseJsonList(p.PickupPhotoUrls).Select(storage.CreateViewUrl).ToList(),
                     p.ProofStatus,
-                    p.PickupSubmissionCount,
-                    Math.Max(0, BusinessRules.MaxPickupSubmissions - p.PickupSubmissionCount),
-                    p.RejectionReason,
                     p.DeliveryPhotoUrl is null ? null : storage.CreateViewUrl(p.DeliveryPhotoUrl),
                     SqlHelpers.ToUtc(p.DeliveryCompletionTime)),
             history.Select(History).ToList(),
@@ -296,8 +290,7 @@ internal static class DriverTripDetailReader
             o.SenderName,
             o.SenderPhone,
             o.PickupNote,
-            o.DropoffNote,
-            RequirePickupPhotos: o.RequirePickupPhotos);
+            o.DropoffNote);
     }
 
     /// <summary>
@@ -358,8 +351,7 @@ internal static class DriverTripDetailReader
         o.PickupNote,
         o.DropoffNote,
         ReassignedAway: true,
-        ReassignedAt: SqlHelpers.ToUtc(reassignedAt),
-        RequirePickupPhotos: o.RequirePickupPhotos);
+        ReassignedAt: SqlHelpers.ToUtc(reassignedAt));
 
     private static DriverTripCargoResponse Cargo(CargoRow c, IFileStorage storage) => new(
         c.CargoType,
@@ -411,7 +403,6 @@ internal static class DriverTripDetailReader
         public string? SenderPhone { get; init; }
         public string? PickupNote { get; init; }
         public string? DropoffNote { get; init; }
-        public bool RequirePickupPhotos { get; init; } = true;
         public decimal DistanceFee { get; init; }
         public decimal ServiceFee { get; init; }
         public decimal DiscountAmount { get; init; }
@@ -451,8 +442,6 @@ internal static class DriverTripDetailReader
     {
         public string? PickupPhotoUrls { get; init; }
         public string ProofStatus { get; init; } = "";
-        public int PickupSubmissionCount { get; init; }
-        public string? RejectionReason { get; init; }
         public string? DeliveryPhotoUrl { get; init; }
         public DateTime? DeliveryCompletionTime { get; init; }
     }

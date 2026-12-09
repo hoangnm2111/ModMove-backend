@@ -9,18 +9,16 @@ public class ShippingOrderTests
     private static readonly DateTimeOffset Now = new(2026, 10, 20, 8, 0, 0, TimeSpan.Zero);
 
     private static ShippingOrder NewOrder(
-        PaymentMethod method = PaymentMethod.PayOS, PayerRole? payer = null, decimal distanceFee = 200_000, decimal serviceFee = 0,
-        bool requirePickupPhotos = true) =>
+        PaymentMethod method = PaymentMethod.PayOS, PayerRole? payer = null, decimal distanceFee = 200_000, decimal serviceFee = 0) =>
         ShippingOrder.Create(
             "MM20261020001", customerId: 1, vehicleTypeId: 1, couponId: null,
             "A", 10.1m, 106.1m, "B", 10.2m, 106.2m, "Receiver", "0900000009",
             12.5m, 30, hasLoadingService: serviceFee > 0, distanceFee, serviceFee, discountAmount: 20_000,
-            method, payer, CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, ["a.jpg"], null), Now,
-            requirePickupPhotos: requirePickupPhotos);
+            method, payer, CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, ["a.jpg"], null), Now);
 
-    private static ShippingOrder AcceptedOrder(decimal distanceFee = 200_000, decimal serviceFee = 0, bool requirePickupPhotos = true)
+    private static ShippingOrder AcceptedOrder(decimal distanceFee = 200_000, decimal serviceFee = 0)
     {
-        var order = NewOrder(distanceFee: distanceFee, serviceFee: serviceFee, requirePickupPhotos: requirePickupPhotos);
+        var order = NewOrder(distanceFee: distanceFee, serviceFee: serviceFee);
         order.Accept(driverProfileId: 5, driverUserId: 9, Now);
         return order;
     }
@@ -51,7 +49,6 @@ public class ShippingOrderTests
             order.Accept(5, 9, Now);
             order.ConfirmArrival(9, Now);
             order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-            order.ApprovePickupEvidence(1, Now);
             order.Deliver("pod.jpg", 9, Now);
             if (status == OrderStatus.Completed)
                 order.Complete(0.1m, ChangedByRole.System, null, Now);
@@ -148,17 +145,10 @@ public class ShippingOrderTests
             CargoDetail.Create("FURNITURE", 1, 50, 100, 50, 50, ["1", "2", "3", "4", "5", "6"], null));
     }
 
-    [Fact]
-    public void New_order_asks_for_pickup_photos_unless_the_customer_declines_6_5()
-    {
-        Assert.True(NewOrder().RequirePickupPhotos);
-        Assert.False(NewOrder(requirePickupPhotos: false).RequirePickupPhotos);
-    }
-
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void ConfirmPickup_needs_two_photos_when_the_customer_asked_for_them_GB11_6_5(int count)
+    public void ConfirmPickup_needs_at_least_two_photos_GB11_6_3(int count)
     {
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
@@ -172,28 +162,16 @@ public class ShippingOrderTests
     }
 
     [Fact]
-    public void ConfirmPickup_with_two_photos_waits_for_the_customer_review_GB26()
+    public void ConfirmPickup_with_two_photos_starts_the_trip_with_no_customer_review_6_3()
     {
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
 
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
 
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Equal(ProofStatus.Pending, order.Proof!.ProofStatus);
-    }
-
-    [Fact]
-    public void ConfirmPickup_without_the_review_starts_the_trip_with_no_photos_6_5()
-    {
-        var order = AcceptedOrder(requirePickupPhotos: false);
-        order.ConfirmArrival(9, Now);
-
-        order.ConfirmPickup([], 9, Now);
-
         Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
         Assert.Equal(ProofStatus.Verified, order.Proof!.ProofStatus);
-        Assert.Empty(order.Proof.PickupPhotoUrls!);
+        Assert.Equal(["1.jpg", "2.jpg"], order.Proof.PickupPhotoUrls!);
         var lastTwo = order.StatusHistories.TakeLast(2)
             .Select(h => (h.FromStatus, h.ToStatus, h.ChangedByRole)).ToArray();
         Assert.Equal(
@@ -202,46 +180,31 @@ public class ShippingOrderTests
     }
 
     [Fact]
-    public void ConfirmPickup_without_the_review_keeps_photos_the_driver_took_but_does_not_wait_6_5()
-    {
-        var order = AcceptedOrder(requirePickupPhotos: false);
-        order.ConfirmArrival(9, Now);
-
-        order.ConfirmPickup(["1.jpg"], 9, Now);
-
-        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
-        Assert.Equal(["1.jpg"], order.Proof!.PickupPhotoUrls!);
-        Assert.Throws<DomainException>(() => order.ApprovePickupEvidence(customerId: 1, Now));
-    }
-
-    [Fact]
-    public void ConfirmPickup_after_a_rejection_needs_two_new_photos_6_3()
+    public void ConfirmPickup_takes_at_most_five_photos_6_3()
     {
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
-        order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-        order.RejectPickupEvidence("blurry", customerId: 1);
 
-        var error = Assert.Throws<DomainException>(() => order.ConfirmPickup(["3.jpg"], 9, Now));
+        var error = Assert.Throws<DomainException>(() =>
+            order.ConfirmPickup(Enumerable.Range(1, 6).Select(i => $"{i}.jpg"), 9, Now));
 
-        Assert.Equal("PICKUP_PHOTOS_REQUIRED", error.Code);
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Equal(ProofStatus.Rejected, order.Proof!.ProofStatus);
-        Assert.Equal(1, order.Proof.PickupSubmissionCount);
+        Assert.Equal("TOO_MANY_PHOTOS", error.Code);
+        Assert.Equal(OrderStatus.Arrived, order.OrderStatus);
     }
 
     [Fact]
-    public void Trip_cannot_start_before_customer_approves_evidence_GB26()
+    public void ReassignDriver_lets_the_new_driver_send_pickup_photos_again_7_2()
     {
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
 
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Throws<DomainException>(() => order.Deliver("pod.jpg", 9, Now));
+        order.ReassignDriver(newDriverProfileId: 7, dispatcherId: 3, note: "breakdown");
+        order.ConfirmArrival(11, Now);
+        order.ConfirmPickup(["5.jpg", "6.jpg"], 11, Now);
 
-        order.ApprovePickupEvidence(customerId: 1, Now);
         Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
+        Assert.Equal(["5.jpg", "6.jpg"], order.Proof!.PickupPhotoUrls!);
     }
 
     [Fact]
@@ -250,7 +213,6 @@ public class ShippingOrderTests
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-        order.ApprovePickupEvidence(1, Now);
 
         Assert.Throws<DomainException>(() => order.Deliver(" ", 9, Now));
 
@@ -265,7 +227,6 @@ public class ShippingOrderTests
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-        order.ApprovePickupEvidence(1, Now);
         order.Deliver("pod.jpg", 9, Now);
 
         Assert.False(order.CanBeAutoCompleted(Now.AddHours(23)));
@@ -306,64 +267,11 @@ public class ShippingOrderTests
         Assert.Equal(7, order.DriverProfileId);
     }
 
-    [Fact]
-    public void New_driver_after_a_reassignment_gets_all_five_pickup_submissions_7_2()
-    {
-        var order = AcceptedOrder();
-        order.ConfirmArrival(9, Now);
-        order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-        order.RejectPickupEvidence("blurry", customerId: 1);
-        order.ConfirmPickup(["3.jpg", "4.jpg"], 9, Now);
-
-        order.ReassignDriver(newDriverProfileId: 7, dispatcherId: 3, note: "breakdown");
-        order.ConfirmArrival(11, Now);
-        order.ConfirmPickup(["5.jpg", "6.jpg"], 11, Now);
-
-        Assert.Equal(1, order.Proof!.PickupSubmissionCount);
-    }
-
-    [Fact]
-    public void New_driver_after_a_reassignment_follows_the_customer_choice_7_2()
-    {
-        var reviewed = AcceptedOrder();
-        reviewed.ConfirmArrival(9, Now);
-        reviewed.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-        reviewed.RejectPickupEvidence("blurry", customerId: 1);
-        reviewed.ReassignDriver(newDriverProfileId: 7, dispatcherId: 3, note: "breakdown");
-        reviewed.ConfirmArrival(11, Now);
-        Assert.Equal("PICKUP_PHOTOS_REQUIRED", Assert.Throws<DomainException>(() => reviewed.ConfirmPickup([], 11, Now)).Code);
-
-        var unreviewed = AcceptedOrder(requirePickupPhotos: false);
-        unreviewed.ConfirmArrival(9, Now);
-        unreviewed.ConfirmPickup([], 9, Now);
-        unreviewed.ReassignDriver(newDriverProfileId: 7, dispatcherId: 3, note: "breakdown");
-        unreviewed.ConfirmArrival(11, Now);
-        unreviewed.ConfirmPickup([], 11, Now);
-        Assert.Equal(OrderStatus.InTransit, unreviewed.OrderStatus);
-    }
-
-    [Fact]
-    public void Driver_can_resubmit_pickup_photos_after_customer_rejects_GB26()
-    {
-        var order = AcceptedOrder();
-        order.ConfirmArrival(9, Now);
-        order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-        order.RejectPickupEvidence("blurry", customerId: 1);
-
-        order.ConfirmPickup(["3.jpg", "4.jpg"], 9, Now);
-
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Equal(ProofStatus.Pending, order.Proof!.ProofStatus);
-        order.ApprovePickupEvidence(1, Now);
-        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
-    }
-
     private static ShippingOrder DeliveredOrder(decimal distanceFee = 200_000, decimal serviceFee = 0)
     {
         var order = AcceptedOrder(distanceFee, serviceFee);
         order.ConfirmArrival(9, Now);
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-        order.ApprovePickupEvidence(1, Now);
         order.Deliver("pod.jpg", 9, Now);
         return order;
     }
@@ -481,21 +389,15 @@ public class ShippingOrderTests
     }
 
     [Fact]
-    public void Pickup_photos_can_be_sent_at_most_five_times_6_3()
+    public void A_trip_in_progress_can_continue_after_the_pickup_photos_were_sent_6_3()
     {
         var order = AcceptedOrder();
         order.ConfirmArrival(9, Now);
-        order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now); // 1st
-        for (var i = 2; i <= 5; i++)
-        {
-            order.RejectPickupEvidence("blurry", customerId: 1);
-            order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now); // 2nd..5th
-        }
+        order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
 
-        order.RejectPickupEvidence("still blurry", customerId: 1);
-        var error = Assert.Throws<DomainException>(() => order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now));
+        order.EnsureTripCanContinue();
 
-        Assert.Equal("PICKUP_PHOTO_LIMIT", error.Code);
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
     }
 
     [Fact]
@@ -516,32 +418,6 @@ public class ShippingOrderTests
         order.ConfirmArrival(9, Now);
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
         return order;
-    }
-
-    [Fact]
-    public void Only_the_customer_of_the_order_reviews_the_pickup_photos_C10()
-    {
-        var order = PickedUpOrder();
-
-        var approve = Assert.Throws<DomainException>(() => order.ApprovePickupEvidence(customerId: 2, Now));
-        var reject = Assert.Throws<DomainException>(() => order.RejectPickupEvidence("mờ", customerId: 2));
-
-        Assert.Equal(("ORDER_NOT_YOURS", "ORDER_NOT_YOURS"), (approve.Code, reject.Code));
-        Assert.Equal(ProofStatus.Pending, order.Proof!.ProofStatus);
-    }
-
-    [Fact]
-    public void Rejected_photos_cannot_be_approved_until_the_driver_sends_new_ones_6_3()
-    {
-        var order = PickedUpOrder();
-        order.RejectPickupEvidence("mờ", customerId: 1);
-
-        Assert.Throws<DomainException>(() => order.ApprovePickupEvidence(1, Now));
-        Assert.Throws<DomainException>(() => order.RejectPickupEvidence("lại", 1));
-
-        order.ConfirmPickup(["3.jpg", "4.jpg"], 9, Now);
-        order.ApprovePickupEvidence(1, Now);
-        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
     }
 
     [Fact]
@@ -771,10 +647,14 @@ public class ShippingOrderTests
                 var arrived = AcceptedOrder();
                 arrived.ConfirmArrival(9, Now);
                 return arrived;
-            case OrderStatus.PickedUp: return PickedUpOrder();
+            case OrderStatus.PickedUp:
+                // PickedUp lasts no time any more (DECISIONS 6.3); an old order may still sit there, so put one back by hand.
+                var loaded = AcceptedOrder();
+                loaded.ConfirmArrival(9, Now);
+                typeof(ShippingOrder).GetProperty("OrderStatus")!.SetValue(loaded, OrderStatus.PickedUp);
+                return loaded;
             case OrderStatus.InTransit:
                 var moving = PickedUpOrder();
-                moving.ApprovePickupEvidence(1, Now);
                 return moving;
             case OrderStatus.Delivered: return DeliveredOrder();
             case OrderStatus.Completed: return CompletedOrder();
@@ -913,7 +793,6 @@ public class ShippingOrderTests
         order.Accept(5, 9, Now);
         order.ConfirmArrival(9, Now);
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
-        order.ApprovePickupEvidence(1, Now);
 
         var inTransit = Assert.Throws<DomainException>(() =>
             order.CollectCash(5, Now.AddMinutes(5)));
@@ -932,7 +811,6 @@ public class ShippingOrderTests
             order.CollectCash(5, Now));
         Assert.Equal("CASH_COLLECTION_NOT_ALLOWED", atPickup.Code);
 
-        order.ApprovePickupEvidence(1, Now);
 
         var beforeArriveDropoff = Assert.Throws<DomainException>(() =>
             order.CollectCash(5, Now.AddMinutes(5)));
@@ -1017,7 +895,7 @@ public class ShippingOrderTests
 
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
 
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
     }
 
     [Fact]
@@ -1027,7 +905,7 @@ public class ShippingOrderTests
 
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
 
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
     }
 
     [Fact]
@@ -1038,7 +916,7 @@ public class ShippingOrderTests
 
         order.ConfirmPickup(["1.jpg", "2.jpg"], 9, Now);
 
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
     }
 
     [Fact]
@@ -1052,7 +930,7 @@ public class ShippingOrderTests
 
         order.ConfirmPickup(["3.jpg", "4.jpg"], 10, Now);
 
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
     }
 
     // An order stuck this way only exists in data from before DECISIONS 5.4, so the status is set directly.

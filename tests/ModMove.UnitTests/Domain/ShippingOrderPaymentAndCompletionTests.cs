@@ -129,7 +129,6 @@ public class ShippingOrderPaymentAndCompletionTests
         order.Accept(driverProfileId: 5, driverUserId: 10, BaseTime.AddMinutes(5));
         order.ConfirmArrival(10, BaseTime.AddMinutes(15));
         order.ConfirmPickup(["p1.jpg", "p2.jpg"], 10, BaseTime.AddMinutes(20));
-        order.ApprovePickupEvidence(1, BaseTime.AddMinutes(25));
 
         var deliveredAt = BaseTime.AddHours(1);
         order.Deliver("pod.jpg", 10, deliveredAt);
@@ -157,7 +156,6 @@ public class ShippingOrderPaymentAndCompletionTests
         order.Accept(5, 10, BaseTime.AddMinutes(5));
         order.ConfirmArrival(10, BaseTime.AddMinutes(15));
         order.ConfirmPickup(["p1.jpg", "p2.jpg"], 10, BaseTime.AddMinutes(20));
-        order.ApprovePickupEvidence(1, BaseTime.AddMinutes(25));
 
         var deliveredAt = BaseTime.AddHours(1);
         order.Deliver("pod.jpg", 10, deliveredAt);
@@ -192,7 +190,6 @@ public class ShippingOrderPaymentAndCompletionTests
         order.Accept(5, 10, BaseTime.AddMinutes(5));
         order.ConfirmArrival(10, BaseTime.AddMinutes(15));
         order.ConfirmPickup(["p1.jpg", "p2.jpg"], 10, BaseTime.AddMinutes(20));
-        order.ApprovePickupEvidence(1, BaseTime.AddMinutes(25));
         order.Deliver("pod.jpg", 10, BaseTime.AddHours(1));
 
         order.Complete(0.10m, ChangedByRole.Customer, 1L, BaseTime.AddHours(2));

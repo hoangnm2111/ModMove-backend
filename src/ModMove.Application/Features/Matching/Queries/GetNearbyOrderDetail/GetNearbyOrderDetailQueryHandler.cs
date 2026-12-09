@@ -77,8 +77,7 @@ internal sealed class GetNearbyOrderDetailQueryHandler(
                cd.width_cm AS CargoWidthCm,
                cd.height_cm AS CargoHeightCm,
                cd.photo_urls AS CargoPhotoUrlsJson,
-               cd.special_notes AS SpecialNotes,
-               o.require_pickup_photos AS RequirePickupPhotos
+               cd.special_notes AS SpecialNotes
         FROM shipping_orders o
         INNER JOIN cargo_details cd ON cd.order_id = o.id
         INNER JOIN vehicle_types vt ON vt.id = o.vehicle_type_id
@@ -192,8 +191,7 @@ internal sealed class GetNearbyOrderDetailQueryHandler(
             createdAt,
             matchingExpiresAt,
             CanAccept: ineligibleReason is null,
-            IneligibleReason: ineligibleReason,
-            RequirePickupPhotos: order.RequirePickupPhotos);
+            IneligibleReason: ineligibleReason);
     }
 
     private static string? EvaluateEligibility(
@@ -286,7 +284,6 @@ internal sealed class GetNearbyOrderDetailQueryHandler(
         public int CargoHeightCm { get; init; }
         public string? CargoPhotoUrlsJson { get; init; }
         public string? SpecialNotes { get; init; }
-        public bool RequirePickupPhotos { get; init; } = true;
     }
 }
 

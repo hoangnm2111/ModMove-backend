@@ -18,7 +18,6 @@ internal sealed class GetMyOrderDetailQueryHandler(
                o.pickup_address AS PickupAddress, o.dropoff_address AS DropoffAddress, vt.name AS VehicleTypeName,
                o.receiver_name AS ReceiverName, o.receiver_phone AS ReceiverPhone,
                o.sender_name AS SenderName, o.sender_phone AS SenderPhone, o.pickup_note AS PickupNote, o.dropoff_note AS DropoffNote,
-               o.require_pickup_photos AS RequirePickupPhotos,
                o.estimated_distance_km AS EstimatedDistanceKm, o.estimated_duration_min AS EstimatedDurationMin,
                o.has_loading_service AS HasLoadingService, o.distance_fee AS DistanceFee, o.service_fee AS ServiceFee,
                o.discount_amount AS DiscountAmount, o.total_fee AS TotalFee, o.payment_method AS PaymentMethod,
@@ -50,7 +49,6 @@ internal sealed class GetMyOrderDetailQueryHandler(
 
     private const string ProofSql = """
         SELECT pickup_photo_urls AS PickupPhotoUrls, proof_status AS ProofStatus,
-               pickup_submission_count AS PickupSubmissionCount, rejection_reason AS RejectionReason,
                delivery_photo_url AS DeliveryPhotoUrl, delivery_completion_time AS DeliveryCompletionTime
         FROM proof_of_deliveries
         WHERE order_id = @OrderId
@@ -99,13 +97,13 @@ internal sealed class GetMyOrderDetailQueryHandler(
             o.DriverName is null ? null : new DriverResponse(o.DriverName, o.DriverPhone ?? "", o.LicensePlate),
             p is null ? null : new ProofResponse(
                 p.PickupPhotoUrls is null ? [] : (JsonSerializer.Deserialize<List<string>>(p.PickupPhotoUrls) ?? []).Select(storage.CreateViewUrl).ToList(),
-                p.ProofStatus, p.PickupSubmissionCount, p.RejectionReason,
+                p.ProofStatus,
                 p.DeliveryPhotoUrl is null ? null : storage.CreateViewUrl(p.DeliveryPhotoUrl),
                 p.DeliveryCompletionTime is { } delivered ? CustomerAccess.Utc(delivered) : null),
             history.Select(h => new StatusHistoryResponse(h.FromStatus, h.ToStatus, h.ChangedByRole, h.Note, CustomerAccess.Utc(h.ChangedAt))).ToList(),
             // A cancelled order cannot be paid any more, even while its last link is still alive.
             o.CouponCode, pay is null || o.OrderStatus == "Cancelled" ? null : ToPayment(pay), o.PendingDriverIncidentId,
-            o.SenderName, o.SenderPhone, o.PickupNote, o.DropoffNote, o.RequirePickupPhotos);
+            o.SenderName, o.SenderPhone, o.PickupNote, o.DropoffNote);
     }
 
     private PaymentResponse ToPayment(PaymentRow row)
@@ -131,7 +129,6 @@ internal sealed class GetMyOrderDetailQueryHandler(
         public string? SenderPhone { get; init; }
         public string? PickupNote { get; init; }
         public string? DropoffNote { get; init; }
-        public bool RequirePickupPhotos { get; init; } = true;
         public decimal EstimatedDistanceKm { get; init; }
         public int EstimatedDurationMin { get; init; }
         public bool HasLoadingService { get; init; }
@@ -167,8 +164,6 @@ internal sealed class GetMyOrderDetailQueryHandler(
     {
         public string? PickupPhotoUrls { get; init; }
         public string ProofStatus { get; init; } = "";
-        public int PickupSubmissionCount { get; init; }
-        public string? RejectionReason { get; init; }
         public string? DeliveryPhotoUrl { get; init; }
         public DateTime? DeliveryCompletionTime { get; init; }
     }

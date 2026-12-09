@@ -30,8 +30,7 @@ internal sealed class ReassignIncidentDriverCommandHandler(
 
         IncidentHandlingRules.EnsureCanHandle(incident, dispatcher.Id);
 
-        // Load with Proof so ReassignDriver resets PickupSubmissionCount (DECISIONS 6.3, 7.2).
-        var order = await orders.GetWithProofAsync(incident.OrderId, cancellationToken)
+        var order = await orders.GetByIdAsync(incident.OrderId, cancellationToken)
             ?? throw new NotFoundException(nameof(ShippingOrder), incident.OrderId);
 
         var oldDriverProfileId = order.DriverProfileId;

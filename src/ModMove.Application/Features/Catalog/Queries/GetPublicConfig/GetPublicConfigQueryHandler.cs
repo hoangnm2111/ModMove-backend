@@ -12,7 +12,7 @@ internal sealed class GetPublicConfigQueryHandler(IPlatformSettings settings)
     {
         var rules = new PublicRulesResponse(
             BusinessRules.MaxCargoPhotos, BusinessRules.MaxPhotoSizeMb, BusinessRules.MaxOrderNoteLength,
-            BusinessRules.MinPickupPhotos, BusinessRules.MaxPickupSubmissions, BusinessRules.MaxRefundEvidencePhotos,
+            BusinessRules.MinPickupPhotos, BusinessRules.MaxRefundEvidencePhotos,
             (int)BusinessRules.MatchingTimeout.TotalMinutes, (int)BusinessRules.PayOsPaymentDeadline.TotalMinutes,
             (int)BusinessRules.PayOsSessionLifetime.TotalMinutes,
             (int)BusinessRules.ComplaintWindow.TotalHours, (int)BusinessRules.RatingWindow.TotalHours,

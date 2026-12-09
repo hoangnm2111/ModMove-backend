@@ -81,7 +81,6 @@ public class AutoCompleteDeliveredOrdersJobTests
         order.ConfirmArrival(driverUserId, createdAt.AddMinutes(15));
         order.CollectSenderCash(createdAt.AddMinutes(20));
         order.ConfirmPickup(["1.jpg", "2.jpg"], driverUserId, createdAt.AddMinutes(20));
-        order.ApprovePickupEvidence(customerId, createdAt.AddMinutes(25));
         order.Deliver("pod.jpg", driverUserId, deliveredAt);
         app.Orders.Add(order);
         return order;

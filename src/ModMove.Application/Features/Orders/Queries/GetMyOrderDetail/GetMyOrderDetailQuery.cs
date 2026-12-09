@@ -7,8 +7,7 @@ public sealed record GetMyOrderDetailQuery(long OrderId) : IQuery<OrderDetailRes
 
 /// <summary>
 /// <see cref="PendingDriverIncidentId"/> (DECISIONS 7.6): the Open or InProgress incident the driver now holding the order
-/// reported; while it is set the trip is on hold and pickup photos cannot be approved. The customer's own incidents never set it.
-/// <see cref="RequirePickupPhotos"/> (DECISIONS 6.5): the customer's booking choice to review pickup photos.
+/// reported; while it is set the trip is on hold. The customer's own incidents never set it.
 /// </summary>
 public sealed record OrderDetailResponse(
     long Id, string OrderCode, string OrderStatus, string PickupAddress, string DropoffAddress, string VehicleTypeName,
@@ -17,19 +16,17 @@ public sealed record OrderDetailResponse(
     string PaymentMethod, string? PayerRole, string PaymentStatus, DateTimeOffset CreatedAt,
     CargoResponse Cargo, DriverResponse? Driver, ProofResponse? Proof, IReadOnlyList<StatusHistoryResponse> History,
     string? CouponCode, PaymentResponse? Payment, long? PendingDriverIncidentId = null,
-    string? SenderName = null, string? SenderPhone = null, string? PickupNote = null, string? DropoffNote = null,
-    bool RequirePickupPhotos = true);
+    string? SenderName = null, string? SenderPhone = null, string? PickupNote = null, string? DropoffNote = null);
 
 public sealed record CargoResponse(
     string CargoType, int Quantity, decimal WeightKg, int LengthCm, int WidthCm, int HeightCm,
     IReadOnlyList<string> PhotoUrls, string? SpecialNotes, string? CargoTypeName);
 
 /// <summary>
-/// Pickup and delivery photos; null until the driver sends pickup photos. ProofStatus Pending = waiting for the
-/// customer's review (UC-CUS-11, 12); PickupSubmissionCount counts towards the limit of 5 (DECISIONS 6.3).
+/// Pickup and delivery photos kept as evidence; null until the driver sends pickup photos (DECISIONS 6.3).
 /// </summary>
 public sealed record ProofResponse(
-    IReadOnlyList<string> PickupPhotoUrls, string ProofStatus, int PickupSubmissionCount, string? RejectionReason,
+    IReadOnlyList<string> PickupPhotoUrls, string ProofStatus,
     string? DeliveryPhotoUrl, DateTimeOffset? DeliveredAt);
 
 /// <summary>

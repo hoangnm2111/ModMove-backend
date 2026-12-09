@@ -57,8 +57,7 @@ internal sealed class CreateOrderCommandHandler(
             senderName: string.IsNullOrWhiteSpace(request.SenderName) ? customer.FullName : request.SenderName,
             senderPhone: string.IsNullOrWhiteSpace(request.SenderPhone) ? customer.PhoneNumber : request.SenderPhone,
             pickupNote: request.PickupNote,
-            dropoffNote: request.DropoffNote,
-            requirePickupPhotos: request.RequirePickupPhotos);
+            dropoffNote: request.DropoffNote);
 
         trip.Coupon?.MarkUsed(); // B11: counted with the order, in the same save
         orders.Add(order);

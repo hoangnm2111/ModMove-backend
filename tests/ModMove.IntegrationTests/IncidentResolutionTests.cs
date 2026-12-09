@@ -138,11 +138,10 @@ public class IncidentResolutionTests
     }
 
     [Fact]
-    public async Task ReassignDriver_EligibleReplacement_MovesOrderBackToAccepted_ResetsPickupProof_AndNotifiesCustomerAndBothDrivers()
+    public async Task ReassignDriver_EligibleReplacement_MovesOrderBackToAccepted_AndNotifiesCustomerAndBothDrivers()
     {
         var s = new DispatcherSetup();
         var order = s.PickedUp();
-        order.RejectPickupEvidence("Ảnh mờ", s.Customer.Id);
         var incident = s.Incident(order);
         var (newDriverUser, newProfile, _) = s.ReplacementDriver();
 
@@ -150,7 +149,6 @@ public class IncidentResolutionTests
 
         Assert.Equal(OrderStatus.Accepted, order.OrderStatus);
         Assert.Equal(newProfile.Id, order.DriverProfileId);
-        Assert.Equal(0, order.Proof!.PickupSubmissionCount);
         Assert.Equal(IncidentResolutionStatus.Resolved, incident.ResolutionStatus);
         Assert.Equal(IncidentDecision.ReassignDriver, incident.ResolutionDecision);
         Assert.Equal("Đổi xe thay thế", incident.ResolutionNote);
@@ -523,60 +521,6 @@ public class IncidentResolutionTests
 
         await Assert.ThrowsAsync<ValidationException>(() => s.App.Sender.Send(new ReleaseIncidentCommand(0)));
         await Assert.ThrowsAsync<NotFoundException>(() => s.App.Sender.Send(new ReleaseIncidentCommand(999)));
-    }
-
-    /// <summary>The pickup photos were rejected after the 5th submission (DECISIONS 6.3).</summary>
-    private static ShippingOrder PickupPhotosUsedUp(DispatcherSetup s)
-    {
-        var order = s.PickedUp(); // 1st submission
-        for (var i = 2; i <= 5; i++)
-        {
-            order.RejectPickupEvidence("Ảnh mờ", s.Customer.Id);
-            order.ConfirmPickup(["1.jpg", "2.jpg"], s.Driver.Id, DispatcherSetup.Now);
-        }
-        order.RejectPickupEvidence("Vẫn mờ", s.Customer.Id);
-        return order;
-    }
-
-    [Fact]
-    public async Task ResolveContinue_is_refused_once_the_pickup_photos_are_used_up_6_3()
-    {
-        var s = new DispatcherSetup();
-        var order = PickupPhotosUsedUp(s);
-        var incident = s.Incident(order, IncidentType.Other);
-
-        var error = await Assert.ThrowsAsync<DomainException>(() =>
-            s.App.Sender.Send(new ResolveIncidentContinueCommand(incident.Id, "Tiếp tục")));
-
-        Assert.Equal("PICKUP_PHOTO_LIMIT", error.Code);
-        Assert.True(incident.IsOpen);
-        Assert.Equal(0, s.App.UnitOfWork.Saves);
-    }
-
-    [Fact]
-    public async Task ResolveContinue_is_allowed_while_pickup_photos_can_still_be_sent_6_3()
-    {
-        var s = new DispatcherSetup();
-        var order = s.PickedUp();
-        order.RejectPickupEvidence("Ảnh mờ", s.Customer.Id);
-        var incident = s.Incident(order, IncidentType.Other);
-
-        await s.App.Sender.Send(new ResolveIncidentContinueCommand(incident.Id, "Tiếp tục"));
-
-        Assert.Equal(IncidentResolutionStatus.Resolved, incident.ResolutionStatus);
-    }
-
-    [Fact]
-    public async Task Reassign_still_works_once_the_pickup_photos_are_used_up_6_3()
-    {
-        var s = new DispatcherSetup();
-        var order = PickupPhotosUsedUp(s);
-        var incident = s.Incident(order, IncidentType.Other);
-        var (_, newProfile, _) = s.ReplacementDriver();
-
-        await s.App.Sender.Send(new ReassignIncidentDriverCommand(incident.Id, newProfile.Id, "Đổi tài xế"));
-
-        Assert.Equal(OrderStatus.Accepted, order.OrderStatus);
     }
 
     [Fact]
