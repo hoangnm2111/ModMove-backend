@@ -23,7 +23,6 @@ internal sealed class ShippingOrderConfiguration : IEntityTypeConfiguration<Ship
         builder.Property(o => o.PickupNote).HasMaxLength(500);
         builder.Property(o => o.DropoffNote).HasMaxLength(500);
         // No HasDefaultValue(true): EF would then skip a false value on insert. The migration sets existing rows to true (GB-11).
-        builder.Property(o => o.RequirePickupPhotos);
         builder.Property(o => o.EstimatedDistanceKm).HasPrecision(8, 2);
         builder.Property(o => o.DistanceFee).HasPrecision(15, 2);
         builder.Property(o => o.ServiceFee).HasPrecision(15, 2);

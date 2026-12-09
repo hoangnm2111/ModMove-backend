@@ -19,12 +19,6 @@ public enum DriverEvent
     /// <summary>The customer or Dispatcher cancelled an order assigned to this driver.</summary>
     OrderCancelled,
 
-    /// <summary>The customer approved the pickup evidence photos (order transitions to InTransit).</summary>
-    PickupApproved,
-
-    /// <summary>The customer rejected the pickup evidence photos and asked the driver to retake them.</summary>
-    PickupRejected,
-
     /// <summary>The customer confirmed receipt or the system auto-completed the order, settling the wallet.</summary>
     OrderCompleted,
 
@@ -57,8 +51,6 @@ public static class DriverNotifications
 {
     public const string NewMatchingOrderType = "NEW_MATCHING_ORDER";
     public const string OrderCancelledType = "ORDER_CANCELLED";
-    public const string PickupApprovedType = "PICKUP_APPROVED";
-    public const string PickupRejectedType = "PICKUP_REJECTED";
     public const string OrderCompletedType = "ORDER_COMPLETED";
     public const string IncidentReportedType = "INCIDENT_REPORTED";
     public const string IncidentDecidedType = "INCIDENT_DECIDED";
@@ -78,14 +70,6 @@ public static class DriverNotifications
             OrderCancelledType,
             "Đơn đã bị hủy",
             "Đơn {0} đã bị hủy."),
-        [DriverEvent.PickupApproved] = (
-            PickupApprovedType,
-            "Ảnh lấy hàng đã được duyệt",
-            "Khách đã duyệt ảnh hàng của đơn {0}. Bạn có thể bắt đầu vận chuyển."),
-        [DriverEvent.PickupRejected] = (
-            PickupRejectedType,
-            "Ảnh lấy hàng bị từ chối",
-            "Khách từ chối ảnh hàng của đơn {0}. Hãy chụp và gửi lại."),
         [DriverEvent.OrderCompleted] = (
             OrderCompletedType,
             "Đơn đã hoàn thành",

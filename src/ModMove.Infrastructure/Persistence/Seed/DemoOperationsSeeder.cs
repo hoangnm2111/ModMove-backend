@@ -49,7 +49,7 @@ internal static class DemoOperationsSeeder
         await EnsureIncidentAsync(db, i1, driverUser.Id, IncidentType.VehicleBreakdown,
             "Xe bị nổ lốp trên đường, cần hỗ trợ đổi xe.", 10.8012m, 106.7130m, incident => { }, ct);
 
-        var i2 = await EnsureOrderAsync(db, people, vehicleType, "MMDEMO002", OrderStatus.PickedUp, PaymentMethod.PayOS, 220_000m, now, ct);
+        var i2 = await EnsureOrderAsync(db, people, vehicleType, "MMDEMO002", OrderStatus.InTransit, PaymentMethod.PayOS, 220_000m, now, ct);
         var inc2 = await EnsureIncidentAsync(db, i2, customer.Id, IncidentType.DamagedCargo,
             "Khách thấy hàng bị móp khi tài xế bốc lên xe.", null, null,
             incident => incident.StartHandling(dispatcher.Id), ct);
@@ -220,8 +220,6 @@ internal static class DemoOperationsSeeder
             _ = order.CollectCash(people.Driver.Id, at);
         if (target >= OrderStatus.PickedUp)
             order.ConfirmPickup([Photo, Photo], driverUserId, at);
-        if (target >= OrderStatus.InTransit)
-            order.ApprovePickupEvidence(people.Customer.Id, at);
         if (target >= OrderStatus.Delivered)
             order.Deliver(Photo, driverUserId, target == OrderStatus.Completed ? now.AddDays(-2) : now.AddHours(-1));
         if (target == OrderStatus.Completed)

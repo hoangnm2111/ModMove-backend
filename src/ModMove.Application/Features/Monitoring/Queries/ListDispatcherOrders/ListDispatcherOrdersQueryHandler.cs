@@ -103,14 +103,11 @@ internal sealed class ListDispatcherOrdersQueryHandler(
                 && matchingStart is not null
                 && now - matchingStart.Value >= MatchingWarningThreshold;
 
-            var awaitingPickupApproval = string.Equals(r.OrderStatus, "PickedUp", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(r.ProofStatus, "Pending", StringComparison.OrdinalIgnoreCase);
-
             return new DispatcherOrderListItemResponse(
                 r.Id, r.OrderCode, r.OrderStatus, r.PaymentMethod, r.PaymentStatus, r.TotalFee,
                 r.PickupAddress, r.DropoffAddress, r.CustomerName, r.CustomerPhone,
                 r.DriverProfileId, r.DriverName, r.DriverPhone, r.LicensePlate, r.VehicleTypeName,
-                matchingTimeoutSoon, awaitingPickupApproval, r.OpenIncidentId, createdAt, paidAt);
+                matchingTimeoutSoon, r.OpenIncidentId, createdAt, paidAt);
         }).ToList();
 
         return new PagedResult<DispatcherOrderListItemResponse>(items, request.Page, request.PageSize, total);

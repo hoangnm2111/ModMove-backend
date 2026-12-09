@@ -328,20 +328,6 @@ public class MyOrdersQueryTests
     }
 
     [Fact]
-    public async Task Detail_says_whether_the_customer_reviews_the_pickup_photos_6_5()
-    {
-        var db = new Db();
-        db.Orders.Columns.Add("RequirePickupPhotos", typeof(bool));
-        db.Orders.Rows[0]["RequirePickupPhotos"] = false;
-
-        var order = await db.Sender().Send(new GetMyOrderDetailQuery(1));
-
-        Assert.False(order.RequirePickupPhotos);
-        Assert.Contains("o.require_pickup_photos AS RequirePickupPhotos", db.OrdersQuery().Sql);
-        Assert.True((await new Db().Sender().Send(new GetMyOrderDetailQuery(1))).RequirePickupPhotos);
-    }
-
-    [Fact]
     public async Task Detail_of_an_order_booked_before_the_sender_existed_has_no_sender_or_notes()
     {
         var order = await new Db().Sender().Send(new GetMyOrderDetailQuery(1));
@@ -363,14 +349,14 @@ public class MyOrdersQueryTests
     }
 
     [Fact]
-    public async Task Detail_shows_the_pickup_photos_to_review_CUS11()
+    public async Task Detail_shows_the_pickup_photos_as_evidence_CUS11()
     {
         var db = new Db { Proof = ProofRows() };
 
         var proof = (await db.Sender().Send(new GetMyOrderDetailQuery(1))).Proof!;
 
         Assert.Equal(2, proof.PickupPhotoUrls.Count);
-        Assert.Equal(("Rejected", 2, "Ảnh mờ"), (proof.ProofStatus, proof.PickupSubmissionCount, proof.RejectionReason));
+        Assert.Equal("Rejected", proof.ProofStatus);
         Assert.Null(proof.DeliveryPhotoUrl);
         Assert.Equal(1L, db.Executed.Last(e => e.Sql.Contains("FROM proof_of_deliveries")).Parameters["OrderId"]);
     }

@@ -6,7 +6,7 @@ namespace ModMove.Application.Features.Monitoring.Queries.ListDispatcherOrders;
 
 /// <summary>
 /// UC-DIS-01: paged list of all delivery orders for the Dispatcher monitoring console, with status/date/search filters
-/// and attention flags (<c>matchingTimeoutSoon</c>, <c>awaitingPickupApproval</c>).
+/// and attention flags (<c>matchingTimeoutSoon</c>).
 /// </summary>
 public sealed record ListDispatcherOrdersQuery(
     OrderStatus? Status = null,
@@ -33,7 +33,6 @@ public sealed record DispatcherOrderListItemResponse(
     string? LicensePlate,
     string VehicleTypeName,
     bool MatchingTimeoutSoon,
-    bool AwaitingPickupApproval,
     long? OpenIncidentId,
     DateTimeOffset CreatedAt,
     DateTimeOffset? PaidAt);

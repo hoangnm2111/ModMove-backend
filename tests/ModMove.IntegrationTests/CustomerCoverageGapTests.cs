@@ -8,7 +8,6 @@ using ModMove.Application.Features.Incidents.Queries.GetMyIncidents;
 using ModMove.Application.Features.MasterData.Queries.GetPublicContent;
 using ModMove.Application.Features.Orders.Commands.ConfirmReceipt;
 using ModMove.Application.Features.Orders.Commands.CreateOrder;
-using ModMove.Application.Features.Orders.Commands.ReviewPickupEvidence;
 using ModMove.Application.Features.Orders.Commands.UploadImage;
 using ModMove.Application.Features.Orders.Queries.GetAvailableCoupons;
 using ModMove.Application.Features.Orders.Queries.GetMyOrderDetail;
@@ -193,7 +192,6 @@ public class CustomerCoverageGapTests
         { nameof(GetMyOrderDetailQuery), new GetMyOrderDetailQuery(1) },
         { nameof(GetAvailableCouponsQuery), new GetAvailableCouponsQuery() },
         { nameof(UploadImageCommand), new UploadImageCommand(new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0]), "a.jpg", "image/jpeg", 4) },
-        { nameof(ReviewPickupEvidenceCommand), new ReviewPickupEvidenceCommand(1, true, null) },
         { nameof(ConfirmReceiptCommand), new ConfirmReceiptCommand(1) },
         { nameof(RateTripCommand), new RateTripCommand(1, 5, null) },
         { nameof(GetMyRatingsQuery), new GetMyRatingsQuery() },

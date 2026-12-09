@@ -17,8 +17,7 @@ public static class BusinessRules
     /// <summary>Cargo notes and the pickup/drop-off notes of a booking; the web and the app check the same limit first.</summary>
     public const int MaxOrderNoteLength = 500;
 
-    public const int MinPickupPhotos = 2;                                   // GB-11, DECISIONS 6.5: when the customer asked for pickup photos
-    public const int MaxPickupSubmissions = 5;                              // DECISIONS 6.3: re-sends after a rejection included
+    public const int MinPickupPhotos = 2;                                   // GB-11, DECISIONS 6.3: the driver always sends 2 to 5 pickup photos
     public const int MaxRefundEvidencePhotos = 5;                           // DECISIONS 7.4
     public static readonly TimeSpan RatingWindow = TimeSpan.FromDays(1);    // DECISIONS 7.5: after completion
     public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30); // DECISIONS 9.1

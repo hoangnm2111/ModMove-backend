@@ -5,7 +5,6 @@ using ModMove.Application.Common.Interfaces.Persistence;
 using ModMove.Application.Common.Notifications;
 using ModMove.Application.Features.Orders.Commands.CancelOrder;
 using ModMove.Application.Features.Orders.Commands.ConfirmReceipt;
-using ModMove.Application.Features.Orders.Commands.ReviewPickupEvidence;
 using ModMove.Domain.Enums;
 
 namespace ModMove.IntegrationTests;
@@ -25,7 +24,6 @@ public class CustomerNotificationTests
     [Theory]
     [InlineData(CustomerEvent.OrderAccepted, "ORDER_ACCEPTED")]
     [InlineData(CustomerEvent.DriverArrived, "DRIVER_ARRIVED")]
-    [InlineData(CustomerEvent.PickupPhotosToReview, "PICKUP_PHOTOS_TO_REVIEW")]
     [InlineData(CustomerEvent.OrderDelivered, "ORDER_DELIVERED")]
     [InlineData(CustomerEvent.OrderCompleted, "ORDER_COMPLETED")]
     [InlineData(CustomerEvent.IncidentResolved, "INCIDENT_RESOLVED")]
@@ -62,7 +60,7 @@ public class CustomerNotificationTests
             [("order", order.Id.ToString(), RealtimeEvents.OrderStatusChanged), ("user", s.Driver.Id.ToString(), RealtimeEvents.OrderStatusChanged)],
             realtime.Sent.Select(x => (x.Target, x.Id, x.EventName)));
         var payload = Assert.IsType<OrderStatusUpdate>(realtime.Sent[0].Payload);
-        Assert.Equal((order.Id, "PickedUp"), (payload.OrderId, payload.OrderStatus));
+        Assert.Equal((order.Id, "InTransit"), (payload.OrderId, payload.OrderStatus));
     }
 
     [Fact]
@@ -110,28 +108,6 @@ public class CustomerNotificationTests
         await s.App.Sender.Send(new CancelOrderCommand(accepted.Id, "CHANGED_PLAN"));
 
         Assert.Equal([("order", accepted.Id.ToString()), ("user", s.Driver.Id.ToString())], StatusEvents(s));
-    }
-
-    [Fact]
-    public async Task Approving_pickup_photos_publishes_InTransit()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-
-        await s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, true, null));
-
-        Assert.Equal([("order", order.Id.ToString()), ("user", s.Driver.Id.ToString())], StatusEvents(s));
-    }
-
-    [Fact]
-    public async Task Rejecting_pickup_photos_changes_no_status()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-
-        await s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, false, "Mờ"));
-
-        Assert.Empty(StatusEvents(s));
     }
 
     [Fact]

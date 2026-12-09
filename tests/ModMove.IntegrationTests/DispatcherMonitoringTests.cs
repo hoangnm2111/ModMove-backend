@@ -42,7 +42,7 @@ public class DispatcherMonitoringTests
     }
 
     [Fact]
-    public async Task ListOrders_ComputesMatchingTimeoutSoon_ForCashAndPaidPayOs_AndAwaitingPickupApproval()
+    public async Task ListOrders_ComputesMatchingTimeoutSoon_ForCashAndPaidPayOs()
     {
         var sql = new FakeSql();
 
@@ -78,7 +78,7 @@ public class DispatcherMonitoringTests
             DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value, "Xe 500kg", DBNull.Value, DBNull.Value,
             Now.AddMinutes(-15).UtcDateTime, DBNull.Value, 3L);
 
-        // 3. PickedUp order with Pending proof and an open incident => AwaitingPickupApproval = true, HasOpenIncident = true
+        // 3. Assigned order with an open incident => HasOpenIncident = true
         table.Rows.Add(3L, "MM003", "PickedUp", "PayOS", "Paid", 250_000m, "A", "B", "Khách 3", "0903333333",
             5L, "Tài Xế", "0909999999", "29A-12345", "Xe 1 tấn", "Pending", 42L,
             Now.AddMinutes(-30).UtcDateTime, Now.AddMinutes(-28).UtcDateTime, 3L);
@@ -91,12 +91,10 @@ public class DispatcherMonitoringTests
         Assert.Equal("%MM00%", sql.LastParameters["SearchPattern"]);
 
         Assert.True(res.Items[0].MatchingTimeoutSoon);
-        Assert.False(res.Items[0].AwaitingPickupApproval);
 
         Assert.False(res.Items[1].MatchingTimeoutSoon);
 
         Assert.False(res.Items[2].MatchingTimeoutSoon);
-        Assert.True(res.Items[2].AwaitingPickupApproval);
         Assert.Equal(42L, res.Items[2].OpenIncidentId);
     }
 

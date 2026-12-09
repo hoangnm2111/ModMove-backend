@@ -56,7 +56,7 @@ public class PublicConfigTests
         Assert.Equal((5, 5, 500), (rules.MaxCargoPhotos, rules.MaxPhotoSizeMb, rules.MaxOrderNoteLength));
         Assert.Equal((1440, 30, 10), (rules.MatchingTimeoutMinutes, rules.UnpaidPaymentMinutes, rules.PayOsCodeMinutes));
         Assert.Equal((24, 24, 24), (rules.ComplaintWindowHours, rules.RatingWindowHours, rules.AutoCompleteHours));
-        Assert.Equal((2, 5, 5), (rules.MinPickupPhotos, rules.MaxPickupSubmissions, rules.MaxEvidencePhotos));
+        Assert.Equal((2, 5), (rules.MinPickupPhotos, rules.MaxEvidencePhotos));
         Assert.Equal(500, rules.ArrivalRadiusMeters); // the seeded ARRIVAL_RADIUS_M
         Assert.Equal((8, 20), (rules.PasswordMinLength, rules.PasswordMaxLength));
         Assert.Equal((5, 5, 10), (rules.OtpLifetimeMinutes, rules.MaxFailedLogins, rules.LoginLockMinutes));
