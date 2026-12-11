@@ -29,7 +29,7 @@ public class PublicConfigTests
     }
 
     [Theory]
-    [InlineData("0", 0)]       // GB-52: 0 = the driver app does not check the distance
+    [InlineData("0", 0)]       // GB-51: 0 = the driver app does not check the distance
     [InlineData("1200", 1200)]
     public async Task Arrival_radius_comes_from_the_administrator_setting_GB_52(string stored, int expected)
     {
@@ -75,7 +75,7 @@ public class PublicConfigTests
     {
         var get = typeof(ModMove.WebApi.Controllers.Public.ConfigController).GetMethod(nameof(ModMove.WebApi.Controllers.Public.ConfigController.Get))!;
 
-        // 5 s: the driver app re-reads the arrival radius every few seconds, so the Administrator's change arrives without a restart (GB-52).
+        // 5 s: the driver app re-reads the arrival radius every few seconds, so the Administrator's change arrives without a restart (GB-51).
         Assert.Equal(5, ((Microsoft.AspNetCore.Mvc.ResponseCacheAttribute)get.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.ResponseCacheAttribute), false).Single()).Duration);
         Assert.Empty(get.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true));
     }

@@ -2,7 +2,7 @@ using ModMove.Application.Common.Messaging;
 
 namespace ModMove.Application.Features.Refunds.Queries.GetAdminRefundDetail;
 
-/// <summary>UC-ADM-19..20: full refund details for Administrator decision and manual payout.</summary>
+/// <summary>UC-ADM-18: full refund details for Administrator decision and manual payout.</summary>
 public sealed record GetAdminRefundDetailQuery(long RefundId) : IQuery<AdminRefundDetailResponse>;
 
 public sealed record AdminRefundDetailResponse(

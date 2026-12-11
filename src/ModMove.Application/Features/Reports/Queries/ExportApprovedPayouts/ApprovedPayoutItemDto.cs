@@ -1,7 +1,7 @@
 namespace ModMove.Application.Features.Reports.Queries.ExportApprovedPayouts;
 
 /// <summary>
-/// DTO representing a single approved payout row (driver withdrawal or customer refund) for bank export (UC-ADM-23, GB-27).
+/// DTO representing a single approved payout row (driver withdrawal or customer refund) for bank export (UC-ADM-21, GB-27).
 /// </summary>
 public sealed record ApprovedPayoutItemDto
 {
