@@ -15,7 +15,7 @@ public sealed class PricingController : ApiControllerBase
     public Task<PricingConfigurationResponse> Get(CancellationToken cancellationToken) =>
         Sender.Send(new GetPricingConfigurationsQuery(), cancellationToken);
 
-    /// <summary>UC-ADM-11: add a vehicle type (sizes in cm); it starts active. Name already used → 409.</summary>
+    /// <summary>UC-ADM-11/15: add a vehicle type (sizes in cm); it starts active. Name already used → 409.</summary>
     [HttpPost("vehicletypes")]
     public async Task<IActionResult> CreateVehicleType(CreateVehicleTypeCommand command, CancellationToken cancellationToken)
     {
