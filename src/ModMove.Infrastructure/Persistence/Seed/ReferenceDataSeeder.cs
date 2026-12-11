@@ -46,7 +46,7 @@ internal static class ReferenceDataSeeder
             (SettingKeys.LoadingFee, "100000"),    // UC-GST-05
             (SettingKeys.RequiredDeposit, "200000"), // GB-16, GB-32
             (SettingKeys.MatchingRadiusKm, "5"),   // DECISIONS B5
-            (SettingKeys.ArrivalRadiusMeters, "500"), // GB-52: arrival / cash / delivery radius the driver app checks
+            (SettingKeys.ArrivalRadiusMeters, "500"), // GB-51: arrival / cash / delivery radius the driver app checks
         ];
         // Time limits (PayOS session, matching timeout, auto-complete, complaint window) are fixed
         // in BusinessRules, not settings, so each value has one source (DECISIONS C8).

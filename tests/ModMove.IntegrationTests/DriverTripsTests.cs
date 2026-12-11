@@ -217,7 +217,7 @@ public class DriverTripsTests
         Assert.Equal("CASH_NOT_COLLECTED", missingCash.Code);
         Assert.Equal(OrderStatus.InTransit, receiverCashOrder.OrderStatus);
 
-        // Must arrive at dropoff before collecting cash; the server does not check the distance (GB-52)
+        // Must arrive at dropoff before collecting cash; the server does not check the distance (GB-51)
         await s1.App.Sender.Send(new NotifyArrivalAtDropoffCommand(receiverCashOrder.Id));
         Assert.NotNull(receiverCashOrder.ArrivedAtDropoffAt);
 

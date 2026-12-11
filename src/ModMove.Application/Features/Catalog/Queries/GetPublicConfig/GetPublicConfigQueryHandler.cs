@@ -17,7 +17,7 @@ internal sealed class GetPublicConfigQueryHandler(IPlatformSettings settings)
             (int)BusinessRules.PayOsSessionLifetime.TotalMinutes,
             (int)BusinessRules.ComplaintWindow.TotalHours, (int)BusinessRules.RatingWindow.TotalHours,
             (int)BusinessRules.AutoCompleteAfterDelivery.TotalHours,
-            (int)await settings.GetDecimalAsync(SettingKeys.ArrivalRadiusMeters, cancellationToken), // GB-52, set by the Administrator
+            (int)await settings.GetDecimalAsync(SettingKeys.ArrivalRadiusMeters, cancellationToken), // GB-51, set by the Administrator
             AuthRules.MinPasswordLength, AuthRules.MaxPasswordLength,
             (int)BusinessRules.OtpLifetime.TotalMinutes, BusinessRules.MaxFailedLogins,
             (int)BusinessRules.LoginLockDuration.TotalMinutes);
