@@ -188,6 +188,21 @@ public class DriverTripsTests
     }
 
     [Fact]
+    public async Task ConfirmPickup_with_more_than_five_photos_is_TOO_MANY_PHOTOS_DRV13_6_3()
+    {
+        var s = new Setup();
+        var order = s.AcceptedOrder();
+        order.ConfirmArrival(s.Driver.Id, TestApp.Start);
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            s.App.Sender.Send(new ConfirmPickupCommand(order.Id, [Photo1, Photo2, Photo1, Photo2, Photo1, Photo2])));
+
+        Assert.Equal("TOO_MANY_PHOTOS", error.Code);
+        Assert.Equal(OrderStatus.Arrived, order.OrderStatus);
+        Assert.Equal(0, s.App.UnitOfWork.Saves);
+    }
+
+    [Fact]
     public async Task ConfirmPickup_records_photos_and_goes_straight_to_InTransit_DRV13_6_3()
     {
         var s = new Setup();
