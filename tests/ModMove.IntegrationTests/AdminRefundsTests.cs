@@ -21,7 +21,7 @@ namespace ModMove.IntegrationTests;
 
 /// <summary>
 /// Admin refund approval, rejection, and manual payout:
-/// POST api/admin/refunds/{id}/approve, /reject, /payout (UC-ADM-18; DECISIONS B9, 3.3, 7.3, CUS-23, 8.3; GB-19, GB-27).
+/// POST api/admin/refunds/{id}/approve, /reject, /payout (UC-ADM-18..20; DECISIONS B9, 3.3, 7.3, CUS-23, 8.3; GB-19, GB-27).
 /// </summary>
 public class AdminRefundsTests
 {

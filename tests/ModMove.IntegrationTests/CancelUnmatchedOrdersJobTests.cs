@@ -15,7 +15,7 @@ namespace ModMove.IntegrationTests;
 
 /// <summary>
 /// JOB-MATCH-01 (GB-24, GB-41, DECISIONS 3.2, 3.3, B9, B12, 8.3):
-/// cancels Pending orders after 1 day without a driver and creates a 100% Cancellation refund for Paid PayOS orders.
+/// cancels Pending orders after 10 minutes without a driver and creates a 100% Cancellation refund for Paid PayOS orders.
 /// </summary>
 public class CancelUnmatchedOrdersJobTests
 {

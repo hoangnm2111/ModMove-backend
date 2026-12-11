@@ -186,7 +186,7 @@ public sealed class DriverWallet : BaseAuditableEntity, IAggregateRoot
     }
 
     /// <summary>
-    /// UC-ADM-22, GB-32: each held part goes back to the balance it came from (never all into earnings), then the deposit is refilled
+    /// UC-ADM-24, GB-32: each held part goes back to the balance it came from (never all into earnings), then the deposit is refilled
     /// if it ended up below <paramref name="requiredDeposit"/> while earnings are above 0.
     /// When <paramref name="wrongBankAccount"/> is true, the transaction enters <see cref="WalletTransactionStatus.Failed"/>
     /// so the driver updates their bank account and submits a new withdrawal.

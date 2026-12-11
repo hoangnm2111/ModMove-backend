@@ -10,7 +10,7 @@ using ModMove.Domain.Enums;
 
 namespace ModMove.WebApi.Controllers.Admin;
 
-/// <summary>Admin only (RoleConvention): api/admin/refunds. Refund approval, rejection, and manual payout (UC-ADM-18, GB-19, GB-27).</summary>
+/// <summary>Admin only (RoleConvention): api/admin/refunds. Refund approval, rejection, and manual payout (UC-ADM-18..20, GB-19, GB-27).</summary>
 public sealed class RefundsController : ApiControllerBase
 {
     /// <summary>UC-ADM-18: paginated list of refunds with optional status, sourceType, and search filters.</summary>
@@ -24,12 +24,12 @@ public sealed class RefundsController : ApiControllerBase
         CancellationToken cancellationToken = default) =>
         Sender.Send(new GetAdminRefundsQuery(page, pageSize, status, sourceType, search), cancellationToken);
 
-    /// <summary>UC-ADM-18: full details of a refund request including Dispatcher proposal, evidence, and order info.</summary>
+    /// <summary>UC-ADM-19..20: full details of a refund request including Dispatcher proposal, evidence, and order info.</summary>
     [HttpGet("{id:long}")]
     public Task<AdminRefundDetailResponse> GetDetail(long id, CancellationToken cancellationToken) =>
         Sender.Send(new GetAdminRefundDetailQuery(id), cancellationToken);
 
-    /// <summary>UC-ADM-18 (DECISIONS B9, CUS-23): approve a refund request with an optional note visible to the customer.</summary>
+    /// <summary>UC-ADM-19 (DECISIONS B9, CUS-23): approve a refund request with an optional note visible to the customer.</summary>
     [HttpPost("{id:long}/approve")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Approve(long id, ApproveRefundRequest? body, CancellationToken cancellationToken)
@@ -38,7 +38,7 @@ public sealed class RefundsController : ApiControllerBase
         return NoContent();
     }
 
-    /// <summary>UC-ADM-18 (DECISIONS CUS-23): reject a refund request or flag a wrong bank account for customer update.</summary>
+    /// <summary>UC-ADM-19 (DECISIONS CUS-23): reject a refund request or flag a wrong bank account for customer update.</summary>
     [HttpPost("{id:long}/reject")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Reject(long id, RejectRefundRequest? body, CancellationToken cancellationToken)
@@ -48,7 +48,7 @@ public sealed class RefundsController : ApiControllerBase
         return NoContent();
     }
 
-    /// <summary>UC-ADM-18 (GB-27): record the manual bank transfer reference code for an approved refund.</summary>
+    /// <summary>UC-ADM-20 (GB-27): record the manual bank transfer reference code for an approved refund.</summary>
     [HttpPost("{id:long}/payout")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Payout(long id, ProcessRefundPayoutRequest body, CancellationToken cancellationToken)

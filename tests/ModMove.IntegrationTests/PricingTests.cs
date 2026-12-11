@@ -208,7 +208,7 @@ public class PricingTests
     }
 
     [Theory]
-    [InlineData(0, "0")]        // GB-51: 0 = drivers confirm from anywhere (demo)
+    [InlineData(0, "0")]        // GB-52: 0 = drivers confirm from anywhere (demo)
     [InlineData(1500, "1500")]
     public async Task Arrival_radius_is_stored_alone_and_leaves_the_other_settings_GB_52(decimal meters, string stored)
     {

@@ -3,7 +3,7 @@ using ModMove.Application.Common.Messaging;
 namespace ModMove.Application.Features.Reports.Queries.GetRevenueReport;
 
 /// <summary>
-/// Admin revenue report (UC-ADM-19, UC-ADM-20, DECISIONS 8.1, 9.5):
+/// Admin revenue report (UC-ADM-21, UC-ADM-22, DECISIONS 8.1, 9.5):
 /// Platform revenue equals the sum of <c>commission_amount</c> of Completed orders in Vietnam time (UTC+7).
 /// </summary>
 public sealed record GetRevenueReportQuery(

@@ -233,7 +233,7 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
     /// <summary>
     /// UC-DRV-17: the assigned driver confirms collecting cash for a Cash order at the pickup step (Arrived/PickedUp)
     /// when Sender pays, or at the drop-off step (InTransit after arriving at drop-off) when Receiver pays.
-    /// GB-51: only the driver app checks the location; the server checks the step only.
+    /// GB-52: only the driver app checks the location; the server checks the step only.
     /// Marks the order Paid and returns the cash PaymentTransaction to persist.
     /// </summary>
     public PaymentTransaction CollectCash(long driverProfileId, DateTimeOffset now)

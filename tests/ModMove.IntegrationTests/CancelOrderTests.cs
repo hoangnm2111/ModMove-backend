@@ -7,7 +7,7 @@ using ModMove.Domain.Exceptions;
 
 namespace ModMove.IntegrationTests;
 
-/// <summary>POST api/customer/orders/{id}/cancel (UC-CUS-28; DECISIONS 2.1-2.3, B3, B9, B11).</summary>
+/// <summary>POST api/customer/orders/{id}/cancel (UC-CUS-29; DECISIONS 2.1-2.3, B3, B9, B11).</summary>
 public class CancelOrderTests
 {
     private static readonly DateTimeOffset Now = TestApp.Start;

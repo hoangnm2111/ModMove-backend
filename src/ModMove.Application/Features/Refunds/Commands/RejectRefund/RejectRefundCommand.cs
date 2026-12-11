@@ -3,7 +3,7 @@ using ModMove.Domain.Enums;
 
 namespace ModMove.Application.Features.Refunds.Commands.RejectRefund;
 
-/// <summary>UC-ADM-18 (DECISIONS CUS-23, GB-19): an Administrator rejects a refund request or flags a wrong bank account.</summary>
+/// <summary>UC-ADM-19 (DECISIONS CUS-23, GB-19): an Administrator rejects a refund request or flags a wrong bank account.</summary>
 public sealed record RejectRefundCommand(
     long RefundId,
     string? Note = null,

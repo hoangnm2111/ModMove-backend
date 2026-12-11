@@ -107,7 +107,7 @@ public class AdminCommandValidatorTests
     }
 
     [Theory]
-    [InlineData(0)]       // GB-51: 0 = the driver app does not check the distance
+    [InlineData(0)]       // GB-52: 0 = the driver app does not check the distance
     [InlineData(500)]
     [InlineData(500_000)] // 500 km, the highest value allowed
     public void UpdatePlatformSettings_arrival_radius_from_0_to_500_km_is_valid(decimal meters)

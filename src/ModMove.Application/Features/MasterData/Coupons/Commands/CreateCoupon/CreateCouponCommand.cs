@@ -2,7 +2,7 @@ using ModMove.Application.Common.Messaging;
 
 namespace ModMove.Application.Features.MasterData.Coupons.Commands.CreateCoupon;
 
-/// <summary>Creates a new discount code (GB-21, SRS III.4.7).</summary>
+/// <summary>Creates a new discount code (GB-21, UC-ADM-18).</summary>
 public sealed record CreateCouponCommand(
     string DiscountCode,
     decimal DiscountValue,

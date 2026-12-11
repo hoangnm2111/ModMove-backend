@@ -6,7 +6,7 @@ namespace ModMove.UnitTests.Application;
 
 /// <summary>
 /// Unit tests for Revenue Report Validators (GetRevenueReportQueryValidator and ExportRevenueReportQueryValidator).
-/// Covers happy paths, boundary conditions, and edge cases (UC-ADM-20, UC-ADM-21).
+/// Covers happy paths, boundary conditions, and edge cases (UC-ADM-22, UC-ADM-23).
 /// </summary>
 public class RevenueReportValidatorTests
 {

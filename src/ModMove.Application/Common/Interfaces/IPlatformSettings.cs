@@ -16,5 +16,5 @@ public static class SettingKeys
     public const string LoadingFee = "LOADING_FEE";             // VND, UC-GST-05
     public const string RequiredDeposit = "REQUIRED_DEPOSIT";  // VND, GB-16, GB-32
     public const string MatchingRadiusKm = "MATCHING_RADIUS_KM"; // DECISIONS B5
-    public const string ArrivalRadiusMeters = "ARRIVAL_RADIUS_M"; // GB-51, DECISIONS C8: meters, 0 = the driver app does not check the distance
+    public const string ArrivalRadiusMeters = "ARRIVAL_RADIUS_M"; // GB-52, DECISIONS C8: meters, 0 = the driver app does not check the distance
 }

@@ -4,7 +4,7 @@ using ModMove.Domain.Enums;
 
 namespace ModMove.Application.Features.Refunds.Queries.GetAdminRefunds;
 
-/// <summary>UC-ADM-18: paginated refund list for Administrator review and payout.</summary>
+/// <summary>UC-ADM-18..20: paginated refund list for Administrator review and payout.</summary>
 public sealed record GetAdminRefundsQuery(
     int Page = 1,
     int PageSize = 20,
