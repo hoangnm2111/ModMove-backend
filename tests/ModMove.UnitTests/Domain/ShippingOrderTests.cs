@@ -545,14 +545,35 @@ public class ShippingOrderTests
     [Theory]
     [InlineData(0)]
     [InlineData(180_001)]
-    public void Refund_request_is_above_zero_and_at_most_the_order_total_B9(int amount)
+    public void Incident_refund_request_is_above_zero_and_at_most_the_order_total_B9(int amount)
     {
         var order = DeliveredOrder(); // total 180,000
 
-        var complaint = Assert.Throws<DomainException>(() => order.FileComplaint(1, "x", null, amount, Now));
         var incident = Assert.Throws<DomainException>(() => order.RequestIncidentRefund(1, 3, "x", null, amount));
 
-        Assert.Equal(("REFUND_AMOUNT_INVALID", "REFUND_AMOUNT_INVALID"), (complaint.Code, incident.Code));
+        Assert.Equal("REFUND_AMOUNT_INVALID", incident.Code);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Complaint_requires_positive_amount(int amount)
+    {
+        var order = DeliveredOrder();
+
+        var complaint = Assert.Throws<DomainException>(() => order.FileComplaint(1, "x", null, amount, Now));
+
+        Assert.Equal("REFUND_AMOUNT_INVALID", complaint.Code);
+    }
+
+    [Fact]
+    public void Complaint_can_exceed_the_order_total()
+    {
+        var order = DeliveredOrder(); // total 180,000
+
+        var refund = order.FileComplaint(1, "Hàng vỡ", null, 500_000, Now);
+
+        Assert.Equal(500_000m, refund.RequestedAmount);
     }
 
     [Fact]

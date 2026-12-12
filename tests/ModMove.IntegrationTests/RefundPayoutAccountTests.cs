@@ -92,7 +92,7 @@ public class RefundPayoutAccountTests
         var s = new TripSetup();
         var order = s.PickedUp(); // total 180,000
         var failed = FailedRefund(s, order, RefundSourceType.Cancellation, null, order.TotalFee);
-        s.App.Refunds.Add(Refund.Request(order.Id, null, RefundSourceType.Complaint, "Khiếu nại sau", null, 100_000));
+        s.App.Refunds.Add(Refund.Request(order.Id, incidentId: 1, RefundSourceType.Incident, "Sự cố sau", null, 100_000));
 
         var error = await Assert.ThrowsAsync<DomainException>(() =>
             s.App.Sender.Send(new SetRefundPayoutAccountCommand(failed.Id, Other)));
@@ -130,6 +130,20 @@ public class RefundPayoutAccountTests
             s.App.Sender.Send(new SetRefundPayoutAccountCommand(failed.Id, Other)));
 
         Assert.Equal(RefundStatus.Failed, failed.RefundStatus);
+    }
+
+    [Fact]
+    public async Task A_Failed_complaint_above_order_total_can_come_back_when_payout_account_is_updated()
+    {
+        var s = new TripSetup();
+        var order = s.Delivered(); // total 180,000
+        var failed = FailedRefund(s, order, RefundSourceType.Complaint, null, 500_000);
+
+        await s.App.Sender.Send(new SetRefundPayoutAccountCommand(failed.Id, Other));
+
+        Assert.Equal(RefundStatus.Approved, failed.RefundStatus);
+        Assert.Equal(Other.AccountNumber, failed.PayoutAccountNumber);
+        Assert.Equal(1, s.App.UnitOfWork.Saves);
     }
 
     [Fact]

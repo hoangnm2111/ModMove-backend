@@ -226,12 +226,26 @@ public class CustomerRefundTests
     }
 
     [Fact]
-    public async Task Amount_above_the_order_total_is_refused_B9()
+    public async Task Complaint_amount_above_the_order_total_is_accepted()
     {
         var s = new TripSetup();
         var order = s.Delivered(); // total 180,000
 
-        var error = await Assert.ThrowsAsync<DomainException>(() => s.App.Sender.Send(Complaint(order, amount: 180_001)));
+        var result = await s.App.Sender.Send(Complaint(order, amount: 500_000));
+
+        var refund = Assert.Single(s.App.Refunds.Items);
+        Assert.Equal(refund.Id, result.RefundId);
+        Assert.Equal(500_000m, refund.RequestedAmount);
+    }
+
+    [Fact]
+    public async Task Incident_refund_amount_above_the_order_total_is_refused_B9()
+    {
+        var s = new TripSetup();
+        var incident = AddIncident(s, s.PickedUp()); // total 180,000
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            s.App.Sender.Send(new RequestIncidentRefundCommand(incident.Id, "Trễ", null, 180_001, TestPayout.Valid)));
 
         Assert.Equal("REFUND_AMOUNT_INVALID", error.Code);
     }
@@ -421,17 +435,17 @@ public class CustomerRefundTests
     }
 
     [Fact]
-    public async Task Complaint_counts_what_incidents_already_claimed_B9()
+    public async Task Complaint_can_exceed_remaining_order_total_even_after_incident_refund()
     {
         var s = new TripSetup();
         var order = s.Delivered();
         var incident = AddIncident(s, order);
         await s.App.Sender.Send(new RequestIncidentRefundCommand(incident.Id, "Trễ", null, 150_000, TestPayout.Valid));
 
-        var error = await Assert.ThrowsAsync<DomainException>(() => s.App.Sender.Send(Complaint(order, 30_001)));
+        await s.App.Sender.Send(Complaint(order, 500_000));
 
-        Assert.Equal("REFUND_TOTAL_EXCEEDED", error.Code);
-        Assert.Single(s.App.Refunds.Items);
+        Assert.Equal(2, s.App.Refunds.Items.Count);
+        Assert.Contains(s.App.Refunds.Items, r => r.SourceType == RefundSourceType.Complaint && r.RequestedAmount == 500_000m);
     }
 
     [Fact]

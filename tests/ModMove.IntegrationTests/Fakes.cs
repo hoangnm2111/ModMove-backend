@@ -213,7 +213,9 @@ internal sealed class InMemoryRefunds : IRefundRepository
 
     public Task<decimal> GetClaimedTotalForOrderAsync(long orderId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Items
-            .Where(r => r.OrderId == orderId && r.RefundStatus is RefundStatus.Requested or RefundStatus.Approved or RefundStatus.Processed)
+            .Where(r => r.OrderId == orderId
+                && r.SourceType != RefundSourceType.Complaint
+                && r.RefundStatus is RefundStatus.Requested or RefundStatus.Approved or RefundStatus.Processed)
             .Sum(r => r.ProposedAmount ?? r.RequestedAmount));
 
     /// <summary>Customers whose orders have an open refund; refunds here do not know their order's customer.</summary>

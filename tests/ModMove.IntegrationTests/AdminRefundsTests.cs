@@ -122,8 +122,8 @@ public class AdminRefundsTests
         first.MarkProcessed("FT001", Now);
         s.App.Refunds.Add(first);
 
-        // Second refund proposed at 80,000 VND -> 120,000 + 80,000 = 200,000 > 180,000 (order.TotalFee)
-        var second = Refund.Request(s.Order.Id, null, RefundSourceType.Complaint, "Khiếu nại thêm", null, 80_000m);
+        // Second non-complaint refund proposed at 80,000 VND -> 120,000 + 80,000 = 200,000 > 180,000 (order.TotalFee)
+        var second = Refund.Request(s.Order.Id, incidentId: 2, RefundSourceType.Incident, "Sự cố thêm", null, 80_000m);
         second.Propose(80_000m, "Hoàn 80k", s.Dispatcher.Id);
         s.App.Refunds.Add(second);
 
@@ -331,6 +331,33 @@ public class AdminRefundsTests
 
         await s.App.Sender.Send(new RejectRefundCommand(refund.Id, "Không đủ căn cứ"));
         Assert.Equal(RefundStatus.Rejected, refund.RefundStatus);
+    }
+
+    [Fact]
+    public async Task Admin_can_approve_and_mark_wrong_bank_on_complaint_above_order_total()
+    {
+        var s = Build(); // order total 180,000
+        var first = Refund.Request(s.Order.Id, incidentId: 1, RefundSourceType.Incident, "Sự cố 1", null, 120_000m);
+        first.Propose(120_000m, "Hoàn 120k", s.Dispatcher.Id);
+        first.Approve(s.Admin.Id, Now);
+        first.SetPayoutAccount("970436", "Vietcombank", "0123456789", "NGUYEN VAN A", Now);
+        first.MarkProcessed("FT001", Now);
+        s.App.Refunds.Add(first);
+
+        var complaint = Refund.Request(s.Order.Id, null, RefundSourceType.Complaint, "Hàng vỡ nặng", null, 500_000m);
+        complaint.Propose(500_000m, "Bồi thường 500k", s.Dispatcher.Id);
+        s.App.Refunds.Add(complaint);
+
+        await s.App.Sender.Send(new ApproveRefundCommand(complaint.Id, "Đồng ý bồi thường 500k"));
+        Assert.Equal(RefundStatus.Approved, complaint.RefundStatus);
+
+        var complaintWrongBank = Refund.Request(s.Order.Id, null, RefundSourceType.Complaint, "Hàng vỡ khác", null, 500_000m);
+        complaintWrongBank.Propose(500_000m, "Bồi thường 500k", s.Dispatcher.Id);
+        complaintWrongBank.SetPayoutAccount("970436", "Vietcombank", "0123456789", "NGUYEN VAN A", Now);
+        s.App.Refunds.Add(complaintWrongBank);
+
+        await s.App.Sender.Send(new RejectRefundCommand(complaintWrongBank.Id, "Sai số tài khoản", PayoutRejectionReasonCode.WrongBankAccount));
+        Assert.Equal(RefundStatus.Failed, complaintWrongBank.RefundStatus);
     }
 
     [Fact]
