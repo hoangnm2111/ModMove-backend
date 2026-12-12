@@ -29,13 +29,12 @@ internal sealed class SubmitComplaintCommandHandler(
         var choice = await masterData.RequireActiveAsync(
             PublicContentCategories.ComplaintReason, request.ReasonCode, nameof(request.ReasonCode), cancellationToken);
 
-        // ORDER_NOT_YOURS, COMPLAINT_WINDOW_CLOSED, REFUND_AMOUNT_INVALID, REFUND_TOTAL_EXCEEDED come from the order.
+        // ORDER_NOT_YOURS, COMPLAINT_WINDOW_CLOSED, REFUND_AMOUNT_INVALID come from the order.
         var refund = order.FileComplaint(
             customer.Id, choice.ReasonText(request.Reason), request.EvidenceUrls?.Select(storage.ToStoredUrl).ToList(),
             request.RequestedAmount, clock.GetUtcNow(), choice.Code);
         if (await refunds.HasOpenComplaintAsync(order.Id, cancellationToken))
             throw new ConflictException("This order already has an open complaint.");
-        order.EnsureRefundFits(request.RequestedAmount, await refunds.GetClaimedTotalForOrderAsync(order.Id, cancellationToken));
 
         await refund.SetPayoutAccountAsync(request.PayoutAccount, masterData, payments, clock.GetUtcNow(), cancellationToken); // R-01
 

@@ -275,8 +275,8 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
 
     /// <summary>
     /// UC-CUS-21, DECISIONS 7.3, B9: a complaint while Delivered and within 24 hours of delivery. The Dispatcher proposes
-    /// the amount later. "One open complaint per order" needs the refunds table, so the caller checks it; bumping
-    /// RowVersion makes a second complaint saved at the same time fail with 409.
+    /// the amount later. Complaint amounts may exceed TotalFee (e.g. damaged cargo compensation). "One open complaint per order"
+    /// needs the refunds table, so the caller checks it; bumping RowVersion makes a second complaint saved at the same time fail with 409.
     /// </summary>
     public Refund FileComplaint(
         long customerId, string reason, IEnumerable<string>? evidenceUrls, decimal requestedAmount, DateTimeOffset now,
@@ -286,7 +286,7 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         if (!CanReceiveComplaint(now))
             throw new DomainException(
                 "A complaint is accepted only within 24 hours of delivery, before the order completes.", "COMPLAINT_WINDOW_CLOSED");
-        EnsureRefundAmount(requestedAmount);
+        EnsurePositiveRefundAmount(requestedAmount);
 
         RowVersion++;
         return Refund.Request(Id, null, RefundSourceType.Complaint, reason, evidenceUrls, requestedAmount, reasonCode);
@@ -364,6 +364,13 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         var incident = InTransitIncident.Report(Id, dispatcherId, type, description, null, null, null);
         incident.StartHandling(dispatcherId);
         return incident;
+    }
+
+    /// <summary>Complaints can claim any positive amount (e.g. damaged cargo compensation beyond shipping fee).</summary>
+    private static void EnsurePositiveRefundAmount(decimal requestedAmount)
+    {
+        if (requestedAmount <= 0)
+            throw new DomainException("The amount requested must be more than 0.", "REFUND_AMOUNT_INVALID");
     }
 
     /// <summary>DECISIONS B9: more than 0 and at most what the order cost; larger compensation is handled outside the system.</summary>
