@@ -28,9 +28,13 @@ internal sealed class ApproveRefundCommandHandler(
         var order = await orders.GetByIdAsync(refund.OrderId, cancellationToken)
             ?? throw new NotFoundException(nameof(ShippingOrder), refund.OrderId);
 
-        // DECISIONS B9, TEAM-PLAN 88: total open/paid refunds of the order (including this one) must not exceed total_fee.
-        if (refund.RefundStatus == RefundStatus.Requested && refund.ProposedAmount is not null)
+        // DECISIONS B9, TEAM-PLAN 88: total open/paid non-complaint refunds of the order must not exceed total_fee.
+        if (refund.SourceType != RefundSourceType.Complaint
+            && refund.RefundStatus == RefundStatus.Requested
+            && refund.ProposedAmount is not null)
+        {
             order.EnsureRefundFits(0, await refunds.GetClaimedTotalForOrderAsync(order.Id, cancellationToken));
+        }
 
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         refund.Approve(admin.Id, clock.GetUtcNow(), note);

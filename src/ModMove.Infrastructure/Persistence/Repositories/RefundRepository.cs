@@ -39,6 +39,7 @@ public sealed class RefundRepository(ApplicationDbContext dbContext)
 
     public Task<decimal> GetClaimedTotalForOrderAsync(long orderId, CancellationToken cancellationToken = default) =>
         Set.Where(r => r.OrderId == orderId
+                && r.SourceType != RefundSourceType.Complaint
                 && (r.RefundStatus == RefundStatus.Requested || r.RefundStatus == RefundStatus.Approved || r.RefundStatus == RefundStatus.Processed))
             .SumAsync(r => r.ProposedAmount ?? r.RequestedAmount, cancellationToken);
 

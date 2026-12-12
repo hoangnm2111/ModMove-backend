@@ -45,7 +45,8 @@ internal sealed class SetRefundPayoutAccountCommandHandler(
 
     private async Task EnsureCanBeOpenAgainAsync(Refund refund, ShippingOrder order, CancellationToken cancellationToken)
     {
-        order.EnsureRefundFits(refund.ProposedAmount ?? refund.RequestedAmount, await refunds.GetClaimedTotalForOrderAsync(order.Id, cancellationToken));
+        if (refund.SourceType != RefundSourceType.Complaint)
+            order.EnsureRefundFits(refund.ProposedAmount ?? refund.RequestedAmount, await refunds.GetClaimedTotalForOrderAsync(order.Id, cancellationToken));
 
         if (refund.SourceType == RefundSourceType.Complaint && await refunds.HasOpenComplaintAsync(order.Id, cancellationToken))
             throw new ConflictException("This order already has an open complaint.");

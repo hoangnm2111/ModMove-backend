@@ -47,7 +47,8 @@ internal sealed class RejectRefundCommandHandler(
                         throw new WrongBankAccountException("The customer has not provided a bank account to receive this refund.");
                     if (refund.ProposedAmount is > 0)
                     {
-                        order.EnsureRefundFits(0, await refunds.GetClaimedTotalForOrderAsync(order.Id, cancellationToken));
+                        if (refund.SourceType != RefundSourceType.Complaint)
+                            order.EnsureRefundFits(0, await refunds.GetClaimedTotalForOrderAsync(order.Id, cancellationToken));
                         refund.Approve(admin.Id, now, failureReason);
                         refund.MarkFailed(failureReason);
                     }

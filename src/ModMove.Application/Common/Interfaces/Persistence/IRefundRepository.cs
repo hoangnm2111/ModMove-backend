@@ -26,8 +26,8 @@ public interface IRefundRepository : IRepository<Refund>
     Task<List<Refund>> GetOpenForOrderAsync(long orderId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// DECISIONS B9: what the order's refunds add up to so far: open or paid out, at the proposed amount once a Dispatcher
-    /// proposed one. Rejected, Failed and Withdrawn refunds paid nothing and do not count.
+    /// DECISIONS B9: what the order's non-complaint refunds (incident and cancellation) add up to so far: open or paid out,
+    /// at the proposed amount once a Dispatcher proposed one. Rejected, Failed, Withdrawn and Complaint refunds do not count.
     /// </summary>
     Task<decimal> GetClaimedTotalForOrderAsync(long orderId, CancellationToken cancellationToken = default);
 
