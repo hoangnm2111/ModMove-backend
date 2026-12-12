@@ -56,12 +56,12 @@ Ai làm gì, ranh giới thư mục, thứ tự làm và checklist từng ngư�
 
 **Phase 2**
 - [x] Hủy đơn qua `ShippingOrder.CancelByCustomer` (chỉ Pending/Accepted) + tạo hoàn tiền Cancellation cho Admin (3.3)
-- [x] Duyệt/từ chối ảnh lấy hàng (GB-26, tối đa 5 lần gửi: 6.3), xác nhận nhận hàng (CUS-19)
+- [x] Xác nhận nhận hàng (CUS-19). Bước khách duyệt ảnh lấy hàng đã bỏ ngày 2026-12-09 (6.3)
 - [x] Tracking: `TrackingHub` SignalR theo B12: `access_token` trên query string; `JoinOrder` kiểm tra đơn là của khách (`ORDER_NOT_YOURS`); `SendLocation` phát tới `order-{id}` và group `dispatchers`; Dispatcher tự vào `dispatchers` theo role
 - [x] Phía khách của sự cố, hoàn tiền, khiếu nại (CUS-15..18, 21..24; 7.3, 7.4 `ReplyToInfoRequest`) — cùng tuần với Huy
 - [x] Đánh giá (CUS-25, 26; trong 1 ngày sau hoàn tất, 7.5)
 - [x] Nối thanh toán PayOS vào đặt đơn qua `CreateOrderPayment` của Hoàng (B10, 3.1): tạo đơn PayOS (`Pending` + `Unpaid`, tài xế chỉ thấy sau khi thanh toán) và chi tiết đơn có `payment`
-- [x] `INotificationService` (B17): gửi FCM tới app và SignalR `NotificationReceived` qua `Clients.User`; không lưu lịch sử. Gửi thông báo cho khách theo bảng sự kiện 8.3
+- [x] `INotificationService` (B17): gửi FCM tới app và SignalR `NotificationReceived` qua `Clients.User`; lưu thông báo của khách và tài xế (B17, 2026-12-09). Gửi thông báo cho khách theo bảng sự kiện 8.3
 - [x] Logout nhận kèm FCM token của app, chỉ xóa token nếu khớp token đang lưu (9.2)
 
 **Phase 3**
@@ -97,7 +97,7 @@ Ai làm gì, ranh giới thư mục, thứ tự làm và checklist từng ngư�
 - [x] JOB-PAY-01 (mã hết hạn sau 10 phút; hủy đơn PayOS vẫn `Unpaid` sau 30 phút từ `created_at`, 3.1), JOB-ORDER-01 (`CanBeAutoCompleted`, bỏ qua đơn có khiếu nại mở (`HasOpenComplaintAsync`, 7.3), rồi `order.Complete(rate, System, null, now)` + `OrderSettlement.SettleAsync` trong `Features/Orders` như ConfirmReceipt của Hiếu, để ví được tất toán giống nhau)
 - [x] Báo cáo, doanh thu (8.1: tổng `commission_amount` của đơn `Completed`, giờ VN), xuất Excel (B16, xin duyệt package)
 - [x] Thông báo cho tài xế theo bảng sự kiện 8.3, gọi qua `INotificationService` (B17)
-- [x] Thông báo cho **khách** khi chính bước của Hoàng đổi trạng thái (8.3): nhận đơn `CustomerEvent.OrderAccepted`, đến điểm lấy `DriverArrived`, gửi ảnh lấy hàng `PickupPhotosToReview`, giao hàng `OrderDelivered`, JOB-ORDER-01 `OrderCompleted`, Admin duyệt/chi hoàn tiền `RefundDecided`, job tự hủy đơn `OrderCancelled`: gọi `NotifyCustomerAsync`, và `PublishOrderStatusAsync` sau mỗi lần đổi trạng thái đơn (B12)
+- [x] Thông báo cho **khách** khi chính bước của Hoàng đổi trạng thái (8.3): nhận đơn `CustomerEvent.OrderAccepted`, đến điểm lấy `DriverArrived`, giao hàng `OrderDelivered`, JOB-ORDER-01 `OrderCompleted`, Admin duyệt/chi hoàn tiền `RefundDecided`, job tự hủy đơn `OrderCancelled`: gọi `NotifyCustomerAsync`, và `PublishOrderStatusAsync` sau mỗi lần đổi trạng thái đơn (B12)
 - [x] Tài khoản nhận hoàn tiền phía Admin/PayOS (R-01, K1–K6): seed master data `BANK` theo VietQR (`BankSeedData`), lưu tài khoản người trả từ webhook PayOS (`payment_transactions.payer_*` + migration) và nối gợi ý `useSuggested`/`suggestedPayoutAccount`, gọi `RefundBankInfoRequired` ở `CancelUnmatchedOrders` và webhook, Admin xem đầy đủ tài khoản nhận + `hasPayoutAccount`, `payout` chặn khi thiếu tài khoản (`REFUND_BANK_ACCOUNT_REQUIRED`), và endpoint `POST api/admin/refunds/{id}/payout-failed` (`REFUND_PAYOUT_FAILED`)
 
 ## 6. Huy: Dispatcher

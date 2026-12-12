@@ -18,7 +18,7 @@ using ModMove.Domain.Enums;
 
 namespace ModMove.IntegrationTests;
 
-/// <summary>Screen #36: UC-ADM-14..16, UC-ADM-18 (Master Data, Vehicle Types status &amp; Coupons).</summary>
+/// <summary>Screen #36: UC-ADM-14..16 (Master Data, Vehicle Types status &amp; Coupons).</summary>
 public class MasterDataAndCouponTests
 {
     private sealed class AdminTestApp
@@ -213,7 +213,7 @@ public class MasterDataAndCouponTests
     }
 
     // ==========================================
-    // 3. Coupons Tests (GB-21, UC-ADM-18)
+    // 3. Coupons Tests (GB-21, UC-ADM-15)
     // ==========================================
 
     [Fact]

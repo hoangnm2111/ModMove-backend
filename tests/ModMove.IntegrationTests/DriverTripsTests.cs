@@ -60,8 +60,7 @@ public class DriverTripsTests
         public ShippingOrder AcceptedOrder(
             PaymentMethod method = PaymentMethod.PayOS,
             PayerRole? payer = null,
-            long? driverProfileId = null,
-            bool requirePickupPhotos = true)
+            long? driverProfileId = null)
         {
             var order = ShippingOrder.Create(
                 "MM20261108001", Customer.Id, vehicleTypeId: 1, couponId: null,
@@ -70,8 +69,7 @@ public class DriverTripsTests
                 distanceFee: 200_000m, serviceFee: 50_000m, discountAmount: 20_000m,
                 method, method == PaymentMethod.Cash ? (payer ?? PayerRole.Sender) : null,
                 CargoDetail.Create("FURNITURE", 2, 80, 120, 60, 60, [Photo1], "Hàng dễ vỡ"),
-                TestApp.Start,
-                requirePickupPhotos: requirePickupPhotos);
+                TestApp.Start);
             if (method == PaymentMethod.PayOS)
                 order.MarkPaid(TestApp.Start);
 
@@ -168,7 +166,6 @@ public class DriverTripsTests
         var order = s.AcceptedOrder();
         order.ConfirmArrival(s.Driver.Id, TestApp.Start);
         order.ConfirmPickup([Photo1, Photo2], s.Driver.Id, TestApp.Start);
-        order.ApprovePickupEvidence(s.Customer.Id, TestApp.Start);
 
         await s.App.Sender.Send(new DeliverTripCommand(order.Id, FakeFileStorage.SignedPhoto));
 
@@ -176,21 +173,7 @@ public class DriverTripsTests
     }
 
     [Fact]
-    public async Task ConfirmPickup_without_photos_starts_the_trip_and_asks_the_customer_nothing_6_5()
-    {
-        var s = new Setup();
-        var order = s.AcceptedOrder(requirePickupPhotos: false); // the customer chose not to review the cargo
-        order.ConfirmArrival(s.Driver.Id, TestApp.Start);
-
-        await s.App.Sender.Send(new ConfirmPickupCommand(order.Id, []));
-
-        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
-        Assert.Contains(s.App.Realtime.Sent, m => m.EventName == RealtimeEvents.OrderStatusChanged && m.Id == order.Id.ToString());
-        Assert.DoesNotContain(s.App.Realtime.Sent, m => m.Payload is Notification { Type: "PICKUP_PHOTOS_TO_REVIEW" });
-    }
-
-    [Fact]
-    public async Task ConfirmPickup_without_photos_is_refused_when_the_customer_asked_for_them_GB11_6_5()
+    public async Task ConfirmPickup_with_fewer_than_two_photos_is_refused_GB11_6_3()
     {
         var s = new Setup();
         var order = s.AcceptedOrder();
@@ -205,7 +188,22 @@ public class DriverTripsTests
     }
 
     [Fact]
-    public async Task ConfirmPickup_records_photos_allows_five_submissions_and_blocks_sixth_DRV13_6_3()
+    public async Task ConfirmPickup_with_more_than_five_photos_is_TOO_MANY_PHOTOS_DRV13_6_3()
+    {
+        var s = new Setup();
+        var order = s.AcceptedOrder();
+        order.ConfirmArrival(s.Driver.Id, TestApp.Start);
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            s.App.Sender.Send(new ConfirmPickupCommand(order.Id, [Photo1, Photo2, Photo1, Photo2, Photo1, Photo2])));
+
+        Assert.Equal("TOO_MANY_PHOTOS", error.Code);
+        Assert.Equal(OrderStatus.Arrived, order.OrderStatus);
+        Assert.Equal(0, s.App.UnitOfWork.Saves);
+    }
+
+    [Fact]
+    public async Task ConfirmPickup_records_photos_and_goes_straight_to_InTransit_DRV13_6_3()
     {
         var s = new Setup();
         var order = s.AcceptedOrder();
@@ -213,22 +211,11 @@ public class DriverTripsTests
 
         await s.App.Sender.Send(new ConfirmPickupCommand(order.Id, [Photo1, Photo2]));
 
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Equal((ProofStatus.Pending, 1), (order.Proof!.ProofStatus, order.Proof.PickupSubmissionCount));
-        var notif = Assert.Single(s.App.Realtime.Sent, m => m.Target == "user" && m.Id == s.Customer.Id.ToString() && m.EventName == RealtimeEvents.NotificationReceived);
-        Assert.Equal("PICKUP_PHOTOS_TO_REVIEW", Assert.IsType<Notification>(notif.Payload).Type);
-
-        for (var attempt = 2; attempt <= 5; attempt++)
-        {
-            order.RejectPickupEvidence("Ảnh bị mờ", s.Customer.Id);
-            await s.App.Sender.Send(new ConfirmPickupCommand(order.Id, [Photo1, Photo2]));
-            Assert.Equal((ProofStatus.Pending, attempt), (order.Proof.ProofStatus, order.Proof.PickupSubmissionCount));
-        }
-
-        order.RejectPickupEvidence("Vẫn mờ", s.Customer.Id);
-        var sixth = await Assert.ThrowsAsync<DomainException>(() =>
-            s.App.Sender.Send(new ConfirmPickupCommand(order.Id, [Photo1, Photo2])));
-        Assert.Equal("PICKUP_PHOTO_LIMIT", sixth.Code);
+        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
+        Assert.Equal(ProofStatus.Verified, order.Proof!.ProofStatus);
+        Assert.Equal([Photo1, Photo2], order.Proof.PickupPhotoUrls);
+        Assert.DoesNotContain(s.App.Realtime.Sent, m => m.EventName == RealtimeEvents.NotificationReceived && m.Id == s.Customer.Id.ToString()
+            && ((Notification)m.Payload).Type == "PICKUP_PHOTOS_TO_REVIEW");
     }
 
     [Fact]
@@ -239,14 +226,13 @@ public class DriverTripsTests
         var receiverCashOrder = s1.AcceptedOrder(PaymentMethod.Cash, PayerRole.Receiver);
         receiverCashOrder.ConfirmArrival(s1.Driver.Id, TestApp.Start);
         receiverCashOrder.ConfirmPickup([Photo1, Photo2], s1.Driver.Id, TestApp.Start);
-        receiverCashOrder.ApprovePickupEvidence(s1.Customer.Id, TestApp.Start);
 
         var missingCash = await Assert.ThrowsAsync<DomainException>(() =>
             s1.App.Sender.Send(new DeliverTripCommand(receiverCashOrder.Id, PodPhoto, CashCollected: false)));
         Assert.Equal("CASH_NOT_COLLECTED", missingCash.Code);
         Assert.Equal(OrderStatus.InTransit, receiverCashOrder.OrderStatus);
 
-        // Must arrive at dropoff before collecting cash; the server does not check the distance (GB-52)
+        // Must arrive at dropoff before collecting cash; the server does not check the distance (GB-51)
         await s1.App.Sender.Send(new NotifyArrivalAtDropoffCommand(receiverCashOrder.Id));
         Assert.NotNull(receiverCashOrder.ArrivedAtDropoffAt);
 
@@ -278,7 +264,6 @@ public class DriverTripsTests
         Assert.Single(s2.App.Payments.Items);
 
         senderCashOrder.ConfirmPickup([Photo1, Photo2], s2.Driver.Id, TestApp.Start);
-        senderCashOrder.ApprovePickupEvidence(s2.Customer.Id, TestApp.Start);
 
         await s2.App.Sender.Send(new DeliverTripCommand(senderCashOrder.Id, PodPhoto));
         Assert.Equal(OrderStatus.Delivered, senderCashOrder.OrderStatus);
@@ -298,7 +283,6 @@ public class DriverTripsTests
         s3.App.Orders.Add(zeroCashOrder);
         zeroCashOrder.ConfirmArrival(s3.Driver.Id, TestApp.Start);
         zeroCashOrder.ConfirmPickup([Photo1, Photo2], s3.Driver.Id, TestApp.Start);
-        zeroCashOrder.ApprovePickupEvidence(s3.Customer.Id, TestApp.Start);
 
         await s3.App.Sender.Send(new DeliverTripCommand(zeroCashOrder.Id, PodPhoto));
         Assert.Equal(OrderStatus.Delivered, zeroCashOrder.OrderStatus);
@@ -316,7 +300,6 @@ public class DriverTripsTests
 
         order.ConfirmArrival(s.Driver.Id, TestApp.Start);
         order.ConfirmPickup([Photo1, Photo2], s.Driver.Id, TestApp.Start);
-        order.ApprovePickupEvidence(s.Customer.Id, TestApp.Start);
         s.App.Realtime.Sent.Clear();
         s.App.Push.Sent.Clear();
 
@@ -494,7 +477,7 @@ public class DriverTripsTests
         Assert.Equal(200_000m, detail.CashToCollect);
         Assert.Equal(("Chị Hoa", "0987654321"), (detail.SenderName, detail.SenderPhone));
         Assert.Equal(("Cửa hầm B1", "Gọi trước 15 phút"), (detail.PickupNote, detail.DropoffNote));
-        Assert.Equal(5, detail.Proof!.RemainingPickupSubmissions);
+        Assert.NotNull(detail.Proof);
         var inc = Assert.Single(detail.Incidents);
         Assert.False(inc.ReportedByYou);
         Assert.DoesNotContain("chạy ẩu", inc.Description);

@@ -103,7 +103,6 @@ internal sealed class DispatcherSetup
     public ShippingOrder InTransit(PaymentMethod method = PaymentMethod.PayOS)
     {
         var order = PickedUp(method);
-        order.ApprovePickupEvidence(order.CustomerId, Now);
         return order;
     }
 

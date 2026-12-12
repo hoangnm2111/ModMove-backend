@@ -29,7 +29,6 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
                o.sender_phone AS SenderPhone,
                o.pickup_note AS PickupNote,
                o.dropoff_note AS DropoffNote,
-               o.require_pickup_photos AS RequirePickupPhotos,
                o.estimated_distance_km AS EstimatedDistanceKm,
                o.estimated_duration_min AS EstimatedDurationMin,
                o.has_loading_service AS HasLoadingService,
@@ -71,8 +70,6 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
                c.special_notes AS CargoSpecialNotes,
                pod.pickup_photo_urls AS PickupPhotoUrlsJson,
                pod.proof_status AS ProofStatus,
-               pod.pickup_submission_count AS PickupSubmissionCount,
-               pod.rejection_reason AS RejectionReason,
                pod.delivery_photo_url AS DeliveryPhotoUrl,
                pod.delivery_completion_time AS DeliveryCompletionTime
         FROM shipping_orders o
@@ -197,8 +194,6 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
             ? new DispatcherOrderProofDetails(
                 SqlHelpers.ParseJsonList(row.PickupPhotoUrlsJson).Select(storage.CreateViewUrl).ToList(),
                 row.ProofStatus,
-                row.PickupSubmissionCount ?? 0,
-                row.RejectionReason,
                 row.DeliveryPhotoUrl is null ? null : storage.CreateViewUrl(row.DeliveryPhotoUrl),
                 SqlHelpers.ToUtc(row.DeliveryCompletionTime))
             : null;
@@ -228,8 +223,7 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
                 SqlHelpers.ToUtc(r.CreatedAt), SqlHelpers.ToUtc(r.DecidedAt), SqlHelpers.ToUtc(r.ProcessedAt))).ToList(),
             row.SenderName is null ? null : new DispatcherOrderSenderDetails(row.SenderName, row.SenderPhone ?? string.Empty),
             row.PickupNote,
-            row.DropoffNote,
-            row.RequirePickupPhotos);
+            row.DropoffNote);
     }
 
     private sealed class OrderRow
@@ -251,7 +245,6 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
         public string? SenderPhone { get; init; }
         public string? PickupNote { get; init; }
         public string? DropoffNote { get; init; }
-        public bool RequirePickupPhotos { get; init; } = true;
         public decimal EstimatedDistanceKm { get; init; }
         public int EstimatedDurationMin { get; init; }
         public bool HasLoadingService { get; init; }
@@ -293,8 +286,6 @@ internal sealed class GetDispatcherOrderByIdQueryHandler(ISqlConnectionFactory c
         public string? CargoSpecialNotes { get; init; }
         public string? PickupPhotoUrlsJson { get; init; }
         public string? ProofStatus { get; init; }
-        public int? PickupSubmissionCount { get; init; }
-        public string? RejectionReason { get; init; }
         public string? DeliveryPhotoUrl { get; init; }
         public DateTime? DeliveryCompletionTime { get; init; }
     }

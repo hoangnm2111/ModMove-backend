@@ -1,7 +1,6 @@
 using ModMove.Application.Common.Exceptions;
 using ModMove.Application.Common.Interfaces;
 using ModMove.Application.Features.Orders.Commands.ConfirmReceipt;
-using ModMove.Application.Features.Orders.Commands.ReviewPickupEvidence;
 using ModMove.Domain.Entities;
 using ModMove.Domain.Enums;
 using ModMove.Domain.Exceptions;
@@ -36,7 +35,7 @@ internal sealed class TripSetup
         App.Settings.Add(PlatformSetting.Create(SettingKeys.RequiredDeposit, "200000", Now));
     }
 
-    /// <summary>Total fee 180,000 unless <paramref name="discount"/> says otherwise.</summary>
+    /// <summary>Order with the pickup photos sent, so it is already InTransit (DECISIONS 6.3). Total fee 180,000 unless <paramref name="discount"/> says otherwise.</summary>
     public ShippingOrder PickedUp(long? customerId = null, PaymentMethod method = PaymentMethod.PayOS, decimal discount = 20_000)
     {
         var order = ShippingOrder.Create(
@@ -58,7 +57,6 @@ internal sealed class TripSetup
     public ShippingOrder Delivered(long? customerId = null, PaymentMethod method = PaymentMethod.PayOS, decimal discount = 20_000)
     {
         var order = PickedUp(customerId, method, discount);
-        order.ApprovePickupEvidence(order.CustomerId, Now);
         order.Deliver("pod.jpg", Driver.Id, Now);
         return order;
     }
@@ -69,160 +67,6 @@ internal sealed class TripSetup
         Assert.Equal(("user", Driver.Id.ToString(), RealtimeEvents.NotificationReceived), (sent.Target, sent.Id, sent.EventName));
         return Assert.IsType<Notification>(sent.Payload);
     }
-}
-
-/// <summary>POST api/customer/orders/{id}/pickup-evidence (UC-CUS-12; GB-26, DECISIONS 6.3, C10).</summary>
-public class ReviewPickupEvidenceTests
-{
-    [Fact]
-    public async Task Approving_starts_the_trip_and_tells_the_driver_GB26()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-
-        await s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, Approve: true, Reason: null));
-
-        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
-        Assert.Equal(ProofStatus.Verified, order.Proof!.ProofStatus);
-        Assert.Equal(1, s.App.UnitOfWork.Saves);
-        Assert.Equal("PICKUP_APPROVED", s.SentToDriver().Type);
-    }
-
-    [Fact]
-    public async Task Rejecting_keeps_the_order_picked_up_and_asks_the_driver_for_new_photos_6_3()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-
-        await s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, Approve: false, Reason: " Ảnh mờ "));
-
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Equal((ProofStatus.Rejected, "Ảnh mờ"), (order.Proof!.ProofStatus, order.Proof.RejectionReason));
-        var notification = s.SentToDriver();
-        Assert.Equal("PICKUP_REJECTED", notification.Type);
-        Assert.Equal("Ảnh mờ", notification.Data!["reason"]);
-    }
-
-    [Fact]
-    public async Task Approving_waits_while_the_driver_has_an_open_incident_7_6()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-        s.App.Incidents.Add(InTransitIncident.Report(order.Id, s.Driver.Id, IncidentType.DamagedCargo, "Hàng vỡ khi bốc", null, null, null));
-
-        var error = await Assert.ThrowsAsync<DomainException>(() =>
-            s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, Approve: true, Reason: null)));
-
-        Assert.Equal("INCIDENT_PENDING", error.Code);
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Equal(0, s.App.UnitOfWork.Saves);
-    }
-
-    [Fact]
-    public async Task Rejecting_is_still_allowed_while_the_driver_has_an_open_incident_7_6()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-        s.App.Incidents.Add(InTransitIncident.Report(order.Id, s.Driver.Id, IncidentType.DamagedCargo, "Hàng vỡ khi bốc", null, null, null));
-
-        await s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, Approve: false, Reason: "Ảnh mờ"));
-
-        Assert.Equal(ProofStatus.Rejected, order.Proof!.ProofStatus);
-    }
-
-    [Fact]
-    public async Task Another_customers_order_is_refused_before_the_incident_check_C10()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp(customerId: s.Other.Id);
-        s.App.Incidents.Add(InTransitIncident.Report(order.Id, s.Driver.Id, IncidentType.DamagedCargo, "Hàng vỡ khi bốc", null, null, null));
-
-        var error = await Assert.ThrowsAsync<DomainException>(() =>
-            s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, Approve: true, Reason: null)));
-
-        Assert.Equal("ORDER_NOT_YOURS", error.Code);
-    }
-
-    [Fact]
-    public async Task Customers_own_open_incident_does_not_hold_the_approval_7_6()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-        s.App.Incidents.Add(InTransitIncident.Report(order.Id, s.Customer.Id, IncidentType.Other, "Tài xế đến trễ", null, null, null));
-
-        await s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, Approve: true, Reason: null));
-
-        Assert.Equal(OrderStatus.InTransit, order.OrderStatus);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData(" ")]
-    public async Task Rejecting_needs_a_reason(string? reason)
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-
-        await Assert.ThrowsAsync<ValidationException>(() => s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, false, reason)));
-    }
-
-    [Fact]
-    public async Task Reason_is_at_most_500_characters()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp();
-
-        await Assert.ThrowsAsync<ValidationException>(() =>
-            s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, false, new string('x', 501))));
-    }
-
-    [Fact]
-    public async Task Another_customers_order_is_refused_C10()
-    {
-        var s = new TripSetup();
-        var order = s.PickedUp(customerId: s.Other.Id);
-
-        var error = await Assert.ThrowsAsync<DomainException>(() => s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, true, null)));
-
-        Assert.Equal("ORDER_NOT_YOURS", error.Code);
-        Assert.Equal(OrderStatus.PickedUp, order.OrderStatus);
-        Assert.Equal(0, s.App.UnitOfWork.Saves);
-    }
-
-    [Fact]
-    public async Task Nothing_to_review_before_the_driver_sends_photos()
-    {
-        var s = new TripSetup();
-        var order = s.Delivered();
-
-        await Assert.ThrowsAsync<DomainException>(() => s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, true, null)));
-
-        Assert.Equal(0, s.App.UnitOfWork.Saves);
-        Assert.Empty(s.App.Realtime.Sent);
-    }
-
-    [Fact]
-    public async Task Unknown_order_is_not_found()
-    {
-        var s = new TripSetup();
-
-        await Assert.ThrowsAsync<NotFoundException>(() => s.App.Sender.Send(new ReviewPickupEvidenceCommand(999, true, null)));
-    }
-
-    [Fact]
-    public async Task Locked_account_is_refused_B8()
-    {
-        var s = new TripSetup(AccountStatus.Locked);
-        var order = s.PickedUp();
-
-        var error = await Assert.ThrowsAsync<ForbiddenAccessException>(() => s.App.Sender.Send(new ReviewPickupEvidenceCommand(order.Id, true, null)));
-
-        Assert.Equal("ACCOUNT_INACTIVE", error.Code);
-    }
-
-    [Fact]
-    public async Task Signed_out_caller_is_unauthorized() =>
-        await Assert.ThrowsAsync<UnauthorizedException>(() => new TestApp().Sender.Send(new ReviewPickupEvidenceCommand(1, true, null)));
 }
 
 /// <summary>POST api/customer/orders/{id}/confirm-receipt (UC-CUS-19; GB-14, GB-15, DECISIONS M1, C10).</summary>

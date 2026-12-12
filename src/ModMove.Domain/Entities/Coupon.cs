@@ -53,7 +53,7 @@ public sealed class Coupon : BaseAuditableEntity, IAggregateRoot
     public decimal DiscountFor(decimal orderValue) => Math.Min(DiscountValue, orderValue);
 
     /// <summary>
-    /// UC-ADM-18: the Admin edits the terms of a coupon. The code itself never changes, because orders already placed point
+    /// UC-ADM-15: the Admin edits the terms of a coupon. The code itself never changes, because orders already placed point
     /// to it and keep the discount fixed at booking (DECISIONS 4.4). The usage limit cannot drop below the uses so far.
     /// </summary>
     public void UpdateTerms(

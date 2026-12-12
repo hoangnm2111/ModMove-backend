@@ -18,7 +18,7 @@ public sealed record PublicConfigResponse(
 /// <summary>Fixed business rules. Durations are whole minutes or hours so a client can show them as text.</summary>
 public sealed record PublicRulesResponse(
     int MaxCargoPhotos, int MaxPhotoSizeMb, int MaxOrderNoteLength,
-    int MinPickupPhotos, int MaxPickupSubmissions, int MaxEvidencePhotos,
+    int MinPickupPhotos, int MaxEvidencePhotos,
     int MatchingTimeoutMinutes, int UnpaidPaymentMinutes, int PayOsCodeMinutes,
     int ComplaintWindowHours, int RatingWindowHours, int AutoCompleteHours,
     int ArrivalRadiusMeters,

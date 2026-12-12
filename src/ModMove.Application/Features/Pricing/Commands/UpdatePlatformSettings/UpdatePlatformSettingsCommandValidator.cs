@@ -29,7 +29,7 @@ internal sealed class UpdatePlatformSettingsCommandValidator : AbstractValidator
             .WithName(nameof(UpdatePlatformSettingsCommand.MatchingRadiusKm))
             .When(x => x.MatchingRadiusKm is not null);
 
-        // GB-52: 0 = no distance check in the driver app; at most 500 km.
+        // GB-51: 0 = no distance check in the driver app; at most 500 km.
         RuleFor(x => x.ArrivalRadiusMeters!.Value).InclusiveBetween(0m, MaxArrivalRadiusMeters)
             .Must(v => v == decimal.Truncate(v)).WithMessage("'Arrival Radius Meters' must be a whole number of meters.")
             .WithName(nameof(UpdatePlatformSettingsCommand.ArrivalRadiusMeters))

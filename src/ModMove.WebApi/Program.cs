@@ -58,6 +58,8 @@ builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.Authenticatio
             context.Token = token;
         return Task.CompletedTask;
     };
+    bearer.Events.OnChallenge = AuthErrorResponses.Events.OnChallenge;
+    bearer.Events.OnForbidden = AuthErrorResponses.Events.OnForbidden;
 });
 
 // Enums travel as their names ("Pending"), the same form the database stores.

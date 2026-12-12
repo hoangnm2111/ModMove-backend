@@ -14,7 +14,7 @@ internal static class AuthRules
 {
     public const int MinPasswordLength = 8;
 
-    /// <summary>GB-53: a new password is 8–20 characters. Sign-in still accepts up to 100 so older accounts are not locked out.</summary>
+    /// <summary>GB-52: a new password is 8–20 characters. Sign-in still accepts up to 100 so older accounts are not locked out.</summary>
     public const int MaxPasswordLength = 20;
 
     /// <summary>GB-01 (MSG18 on the field): the email is reported when both are taken.</summary>

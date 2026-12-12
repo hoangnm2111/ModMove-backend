@@ -43,8 +43,6 @@ public class DriverIncidentsTests
             order.ConfirmArrival(driver.Id, TestApp.Start);
         if (target >= OrderStatus.PickedUp)
             order.ConfirmPickup([Photo, Photo], driver.Id, TestApp.Start);
-        if (target >= OrderStatus.InTransit)
-            order.ApprovePickupEvidence(customer.Id, TestApp.Start);
         if (target >= OrderStatus.Delivered)
             order.Deliver(Photo, driver.Id, TestApp.Start);
 

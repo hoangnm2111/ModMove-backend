@@ -65,7 +65,6 @@ public class TripIncidentHoldTests
             if (step is Step.ArriveAtDropoff or Step.Deliver)
             {
                 order.ConfirmPickup([Photo, Photo], Driver.Id, Now);
-                order.ApprovePickupEvidence(Customer.Id, Now);
             }
             App.Orders.Add(order);
             return order;

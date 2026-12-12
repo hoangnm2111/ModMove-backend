@@ -8,7 +8,7 @@ using ModMove.Application.Features.Reports.Queries.GetRevenueReport;
 namespace ModMove.IntegrationTests;
 
 /// <summary>
-/// Admin Revenue Report &amp; Excel Export (UC-ADM-21, UC-ADM-22, UC-ADM-23, DECISIONS B16, 8.1, 9.5):
+/// Admin Revenue Report &amp; Excel Export (UC-ADM-19, UC-ADM-20, UC-ADM-21, DECISIONS B16, 8.1, 9.5):
 /// Platform revenue = sum of commission_amount of Completed orders, grouped by Vietnam calendar day (UTC+7).
 /// </summary>
 public class AdminRevenueReportTests

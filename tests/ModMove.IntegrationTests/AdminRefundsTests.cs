@@ -21,7 +21,7 @@ namespace ModMove.IntegrationTests;
 
 /// <summary>
 /// Admin refund approval, rejection, and manual payout:
-/// POST api/admin/refunds/{id}/approve, /reject, /payout (UC-ADM-18..20; DECISIONS B9, 3.3, 7.3, CUS-23, 8.3; GB-19, GB-27).
+/// POST api/admin/refunds/{id}/approve, /reject, /payout (UC-ADM-18; DECISIONS B9, 3.3, 7.3, CUS-23, 8.3; GB-19, GB-27).
 /// </summary>
 public class AdminRefundsTests
 {
@@ -411,7 +411,6 @@ public class AdminRefundsTests
         s.Order.Accept(profile.Id, driverUser.Id, Now);
         s.Order.ConfirmArrival(driverUser.Id, Now.AddMinutes(5));
         s.Order.ConfirmPickup(["1.jpg", "2.jpg"], driverUser.Id, Now.AddMinutes(10));
-        s.Order.ApprovePickupEvidence(s.Customer.Id, Now.AddMinutes(12));
         s.Order.Deliver("pod.jpg", driverUser.Id, Now.AddMinutes(30));
 
         var complaint = s.Order.FileComplaint(s.Customer.Id, "Hàng móp nhẹ", ["a.jpg"], 50_000m, Now.AddMinutes(40));

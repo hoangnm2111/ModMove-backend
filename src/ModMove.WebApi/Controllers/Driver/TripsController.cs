@@ -51,7 +51,7 @@ public sealed class TripsController : ApiControllerBase
         return NoContent();
     }
 
-    /// <summary>Upload 0..5 pickup photos (Arrived -> PickedUp, or straight to InTransit with none, DECISIONS 6.5) or resubmit rejected pickup photos up to 5 times (UC-DRV-13, GB-11, DECISIONS 6.3).</summary>
+    /// <summary>Send 2..5 pickup photos as evidence: Arrived -> PickedUp -> InTransit in one step, no customer review (UC-DRV-13, GB-11, DECISIONS 6.3).</summary>
     [HttpPost("{id:long}/pickup")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -74,7 +74,7 @@ public sealed class TripsController : ApiControllerBase
         return NoContent();
     }
 
-    /// <summary>Confirm cash collection on a Cash order (UC-DRV-17): at pickup (Arrived/PickedUp) when Sender pays, or at drop-off (InTransit after arrive-dropoff) when Receiver pays. Coordinates are optional; the server does not check the distance (GB-52).</summary>
+    /// <summary>Confirm cash collection on a Cash order (UC-DRV-17): at pickup (Arrived/PickedUp) when Sender pays, or at drop-off (InTransit after arrive-dropoff) when Receiver pays. Coordinates are optional; the server does not check the distance (GB-51).</summary>
     [HttpPost("{id:long}/collect-cash")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

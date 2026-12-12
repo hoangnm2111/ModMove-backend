@@ -14,9 +14,6 @@ public enum CustomerEvent
     /// <summary>The driver is at the pickup point (Driver).</summary>
     DriverArrived,
 
-    /// <summary>Pickup photos wait for the customer's review (Driver, confirm pickup).</summary>
-    PickupPhotosToReview,
-
     /// <summary>Delivered; the customer confirms within 24 hours or it completes on its own (Driver).</summary>
     OrderDelivered,
 
@@ -49,7 +46,6 @@ public static class CustomerNotifications
     {
         [CustomerEvent.OrderAccepted] = ("ORDER_ACCEPTED", "Đơn đã có tài xế", "Tài xế đã nhận đơn {0} và đang đến điểm lấy hàng."),
         [CustomerEvent.DriverArrived] = ("DRIVER_ARRIVED", "Tài xế đã đến", "Tài xế đã đến điểm lấy hàng của đơn {0}."),
-        [CustomerEvent.PickupPhotosToReview] = ("PICKUP_PHOTOS_TO_REVIEW", "Ảnh lấy hàng chờ duyệt", "Xem và duyệt ảnh hàng của đơn {0} để tài xế bắt đầu vận chuyển."),
         // The windows come from BusinessRules (7.3, 7.5), so the text follows a change of the rule.
         [CustomerEvent.OrderDelivered] = ("ORDER_DELIVERED", "Đơn đã giao",
             $"Đơn {{0}} đã được giao. Xác nhận nhận hàng hoặc khiếu nại trong {BusinessRules.ComplaintWindow.TotalHours:0} giờ."),

@@ -44,7 +44,7 @@ internal sealed class AcceptOrderCommandHandler(
 
         var now = clock.GetUtcNow();
 
-        // GB-24, DECISIONS 3.2: orders past the 10-minute matching window cannot be accepted.
+        // GB-24, DECISIONS 3.2: orders past the 1-day matching window cannot be accepted.
         if (order.IsMatchingExpired(now))
             throw new DomainException("The matching window for this order has expired.");
 

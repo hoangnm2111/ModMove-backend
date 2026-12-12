@@ -36,7 +36,7 @@ public class DriverValidatorTests
     }
 
     [Fact]
-    public void ConfirmPickup_validator_accepts_0_to_5_owned_urls_and_rejects_invalid_inputs()
+    public void ConfirmPickup_validator_checks_id_and_owned_urls_and_leaves_the_photo_count_to_the_order_6_3()
     {
         var validator = new ConfirmPickupCommandValidator(new StubStorage());
 
@@ -46,17 +46,16 @@ public class DriverValidatorTests
         validator.TestValidate(new ConfirmPickupCommand(0, [OwnedUrl1, OwnedUrl2]))
             .ShouldHaveValidationErrorFor(x => x.OrderId);
 
-        validator.TestValidate(new ConfirmPickupCommand(1, []))
-            .ShouldNotHaveAnyValidationErrors(); // DECISIONS 6.5: photos are optional
-
-        validator.TestValidate(new ConfirmPickupCommand(1, [OwnedUrl1]))
-            .ShouldNotHaveAnyValidationErrors();
-
         validator.TestValidate(new ConfirmPickupCommand(1, null!))
             .ShouldHaveValidationErrorFor(x => x.PhotoUrls);
 
+        // 0, 1 or 6 photos pass here: ShippingOrder.ConfirmPickup answers PICKUP_PHOTOS_REQUIRED or TOO_MANY_PHOTOS (DECISIONS 6.3)
+        validator.TestValidate(new ConfirmPickupCommand(1, []))
+            .ShouldNotHaveAnyValidationErrors();
+        validator.TestValidate(new ConfirmPickupCommand(1, [OwnedUrl1]))
+            .ShouldNotHaveAnyValidationErrors();
         validator.TestValidate(new ConfirmPickupCommand(1, [OwnedUrl1, OwnedUrl2, OwnedUrl1, OwnedUrl2, OwnedUrl1, OwnedUrl2]))
-            .ShouldHaveValidationErrorFor(x => x.PhotoUrls);
+            .ShouldNotHaveAnyValidationErrors();
 
         validator.TestValidate(new ConfirmPickupCommand(1, [OwnedUrl1, "https://evil.example.com/x.jpg"]))
             .ShouldHaveValidationErrorFor(x => x.PhotoUrls);

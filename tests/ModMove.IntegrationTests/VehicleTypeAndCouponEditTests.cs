@@ -12,7 +12,7 @@ using ModMove.Domain.Exceptions;
 
 namespace ModMove.IntegrationTests;
 
-/// <summary>UC-ADM-11/15: the Admin adds a vehicle type; UC-ADM-18: the Admin edits a coupon.</summary>
+/// <summary>UC-ADM-11/15: the Admin adds a vehicle type; UC-ADM-15: the Admin edits a coupon.</summary>
 public class VehicleTypeAndCouponEditTests
 {
     private sealed class AdminApp

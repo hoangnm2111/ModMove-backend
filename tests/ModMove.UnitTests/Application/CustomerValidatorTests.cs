@@ -12,7 +12,6 @@ using ModMove.Application.Features.Incidents.Commands.ReportIncidentByCustomer;
 using ModMove.Application.Features.Orders.Commands.CancelOrder;
 using ModMove.Application.Features.Orders.Commands.CreateOrder;
 using ModMove.Application.Features.Orders.Commands.EstimateFare;
-using ModMove.Application.Features.Orders.Commands.ReviewPickupEvidence;
 using ModMove.Application.Features.Orders.Commands.UploadImage;
 using ModMove.Application.Features.Orders.Queries.GetMyOrders;
 using ModMove.Application.Features.Ratings.Commands.RateTrip;
@@ -520,29 +519,6 @@ public class CustomerValidatorTests
         else result.ShouldHaveAnyValidationError();
     }
 
-    [Theory]
-    [InlineData(true, null, true)]
-    [InlineData(false, "Photos are blurry", true)]
-    [InlineData(false, null, false)]
-    [InlineData(false, "  ", false)]
-    public void Rejecting_pickup_photos_needs_a_reason_UC_CUS_12(bool approve, string? reason, bool valid)
-    {
-        var result = new ReviewPickupEvidenceCommandValidator().TestValidate(new ReviewPickupEvidenceCommand(1, approve, reason));
-
-        if (valid) result.ShouldNotHaveAnyValidationErrors();
-        else result.ShouldHaveValidationErrorFor(x => x.Reason);
-    }
-
-    [Theory]
-    [InlineData(500, true)]
-    [InlineData(501, false)]
-    public void Pickup_review_reason_is_at_most_500_characters(int length, bool valid)
-    {
-        var result = new ReviewPickupEvidenceCommandValidator().TestValidate(new ReviewPickupEvidenceCommand(1, false, Chars(length)));
-
-        if (valid) result.ShouldNotHaveValidationErrorFor(x => x.Reason);
-        else result.ShouldHaveValidationErrorFor(x => x.Reason);
-    }
 
     private static MemoryStream Bytes(params byte[] bytes) => new(bytes);
 

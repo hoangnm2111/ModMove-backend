@@ -29,7 +29,7 @@ public class PublicConfigTests
     }
 
     [Theory]
-    [InlineData("0", 0)]       // GB-52: 0 = the driver app does not check the distance
+    [InlineData("0", 0)]       // GB-51: 0 = the driver app does not check the distance
     [InlineData("1200", 1200)]
     public async Task Arrival_radius_comes_from_the_administrator_setting_GB_52(string stored, int expected)
     {
@@ -56,7 +56,7 @@ public class PublicConfigTests
         Assert.Equal((5, 5, 500), (rules.MaxCargoPhotos, rules.MaxPhotoSizeMb, rules.MaxOrderNoteLength));
         Assert.Equal((1440, 30, 10), (rules.MatchingTimeoutMinutes, rules.UnpaidPaymentMinutes, rules.PayOsCodeMinutes));
         Assert.Equal((24, 24, 24), (rules.ComplaintWindowHours, rules.RatingWindowHours, rules.AutoCompleteHours));
-        Assert.Equal((2, 5, 5), (rules.MinPickupPhotos, rules.MaxPickupSubmissions, rules.MaxEvidencePhotos));
+        Assert.Equal((2, 5), (rules.MinPickupPhotos, rules.MaxEvidencePhotos));
         Assert.Equal(500, rules.ArrivalRadiusMeters); // the seeded ARRIVAL_RADIUS_M
         Assert.Equal((8, 20), (rules.PasswordMinLength, rules.PasswordMaxLength));
         Assert.Equal((5, 5, 10), (rules.OtpLifetimeMinutes, rules.MaxFailedLogins, rules.LoginLockMinutes));
@@ -75,7 +75,7 @@ public class PublicConfigTests
     {
         var get = typeof(ModMove.WebApi.Controllers.Public.ConfigController).GetMethod(nameof(ModMove.WebApi.Controllers.Public.ConfigController.Get))!;
 
-        // 5 s: the driver app re-reads the arrival radius every few seconds, so the Administrator's change arrives without a restart (GB-52).
+        // 5 s: the driver app re-reads the arrival radius every few seconds, so the Administrator's change arrives without a restart (GB-51).
         Assert.Equal(5, ((Microsoft.AspNetCore.Mvc.ResponseCacheAttribute)get.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.ResponseCacheAttribute), false).Single()).Duration);
         Assert.Empty(get.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true));
     }

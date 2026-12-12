@@ -22,7 +22,7 @@ public sealed class MasterDataController : ApiControllerBase
         return CreatedAtAction(nameof(GetList), new { category = body.Category }, new { id });
     }
 
-    /// <summary>UC-ADM-16 / DECISIONS B13: update name and description (e.g. policy texts).</summary>
+    /// <summary>UC-ADM-15 / DECISIONS B13: update name and description (e.g. policy texts).</summary>
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, UpdateMasterDataItemRequest body, CancellationToken cancellationToken)
     {

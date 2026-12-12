@@ -49,8 +49,7 @@ public sealed record DispatcherOrderDetailResponse(
     IReadOnlyList<DispatcherOrderRefundItem> Refunds,
     DispatcherOrderSenderDetails? Sender = null,
     string? PickupNote = null,
-    string? DropoffNote = null,
-    bool RequirePickupPhotos = true); // DECISIONS 6.5: the customer's booking choice
+    string? DropoffNote = null);
 
 /// <summary>Who hands the goods over at pickup; null on orders booked before the sender was asked for.</summary>
 public sealed record DispatcherOrderSenderDetails(
@@ -91,8 +90,6 @@ public sealed record DispatcherOrderCargoDetails(
 public sealed record DispatcherOrderProofDetails(
     IReadOnlyList<string> PickupPhotoUrls,
     string ProofStatus,
-    int PickupSubmissionCount,
-    string? RejectionReason,
     string? DeliveryPhotoUrl,
     DateTimeOffset? DeliveryCompletionTime);
 

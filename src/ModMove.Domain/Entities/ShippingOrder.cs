@@ -48,13 +48,6 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
     public string? PickupNote { get; private set; }
     public string? DropoffNote { get; private set; }
 
-    /// <summary>
-    /// GB-11, DECISIONS 6.5: the customer's choice at booking. True (the default): the driver sends at least
-    /// <see cref="BusinessRules.MinPickupPhotos"/> pickup photos and the trip waits for the customer's approval (GB-26).
-    /// False: no photos are needed and the trip goes straight on after pickup.
-    /// </summary>
-    public bool RequirePickupPhotos { get; private set; } = true;
-
     public decimal EstimatedDistanceKm { get; private set; }
     public int EstimatedDurationMin { get; private set; }
     public bool HasLoadingService { get; private set; }
@@ -103,8 +96,7 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         decimal estimatedDistanceKm, int estimatedDurationMin, bool hasLoadingService,
         decimal distanceFee, decimal serviceFee, decimal discountAmount,
         PaymentMethod paymentMethod, PayerRole? payerRole, CargoDetail cargo, DateTimeOffset warrantyAcceptedAt,
-        string? senderName = null, string? senderPhone = null, string? pickupNote = null, string? dropoffNote = null,
-        bool requirePickupPhotos = true)
+        string? senderName = null, string? senderPhone = null, string? pickupNote = null, string? dropoffNote = null)
     {
         if (paymentMethod == PaymentMethod.Cash && payerRole is null)
             throw new DomainException("A cash order must say who pays: sender or receiver.");
@@ -127,7 +119,6 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
             SenderPhone = string.IsNullOrWhiteSpace(senderPhone) ? null : senderPhone.Trim(),
             PickupNote = string.IsNullOrWhiteSpace(pickupNote) ? null : pickupNote.Trim(),
             DropoffNote = string.IsNullOrWhiteSpace(dropoffNote) ? null : dropoffNote.Trim(),
-            RequirePickupPhotos = requirePickupPhotos,
             EstimatedDistanceKm = estimatedDistanceKm,
             EstimatedDurationMin = estimatedDurationMin,
             HasLoadingService = hasLoadingService,
@@ -184,10 +175,10 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         TransitionTo(OrderStatus.Arrived, ChangedByRole.Driver, driverUserId, null, now);
 
     /// <summary>
-    /// GB-11, DECISIONS 6.5: when the customer asked for pickup photos (<see cref="RequirePickupPhotos"/>) the driver sends
-    /// 2 to 5 photos (GB-06) and the order waits PickedUp for the customer's review (GB-26). When the customer declined,
-    /// photos are optional, nobody reviews them and the order goes straight on to InTransit. UC-DRV-13 1b, DECISIONS 5.4:
-    /// a cash order paid by the sender is collected (CollectCash) before loading, since the sender cannot pay at the drop-off.
+    /// GB-11, DECISIONS 6.3: the driver sends 2 to 5 pickup photos (GB-06) as evidence for a later complaint or incident.
+    /// Nobody reviews them: the order goes PickedUp and straight on to InTransit in the same step.
+    /// UC-DRV-13 1b, DECISIONS 5.4: a cash order paid by the sender is collected (CollectCash) before loading, since the
+    /// sender cannot pay at the drop-off.
     /// </summary>
     public void ConfirmPickup(IEnumerable<string> photoUrls, long driverUserId, DateTimeOffset now)
     {
@@ -195,70 +186,24 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         if (photos.Count > BusinessRules.MaxCargoPhotos)
             throw new DomainException($"At most {BusinessRules.MaxCargoPhotos} pickup photos are allowed.", "TOO_MANY_PHOTOS");
 
-        // The customer rejected the evidence: the driver re-uploads without a status change,
-        // at most 5 submissions in all (DECISIONS 6.3); after that the driver reports an incident.
-        if (OrderStatus == OrderStatus.PickedUp && Proof?.ProofStatus == ProofStatus.Rejected)
-        {
-            // DECISIONS 6.3: the new photos go through the same review, so they need the same minimum.
-            EnsureEnoughPickupPhotos(photos.Count);
-            if (Proof.PickupSubmissionCount >= BusinessRules.MaxPickupSubmissions)
-                throw new DomainException(
-                    $"Pickup photos were sent {BusinessRules.MaxPickupSubmissions} times. Report an incident instead.",
-                    "PICKUP_PHOTO_LIMIT");
-
-            Proof.RecordPickup(photos);
-            _statusHistories.Add(OrderStatusHistory.Create(
-                OrderStatus.PickedUp, OrderStatus.PickedUp, ChangedByRole.Driver, driverUserId, "Pickup evidence resubmitted"));
-            return;
-        }
-
         if (PaymentMethod == PaymentMethod.Cash && PayerRole == Enums.PayerRole.Sender
             && PaymentStatus != PaymentStatus.Paid && TotalFee > 0)
             throw new DomainException("Collect the sender's cash payment before loading the cargo.", "CASH_NOT_COLLECTED");
 
-        if (RequirePickupPhotos)
-            EnsureEnoughPickupPhotos(photos.Count);
+        EnsureEnoughPickupPhotos(photos.Count);
 
         TransitionTo(OrderStatus.PickedUp, ChangedByRole.Driver, driverUserId, null, now);
         Proof ??= ProofOfDelivery.Create();
         Proof.RecordPickup(photos);
-        if (!RequirePickupPhotos)
-        {
-            Proof.Verify(); // DECISIONS 6.5: the customer chose not to review the cargo
-            TransitionTo(OrderStatus.InTransit, ChangedByRole.Driver, driverUserId, null, now);
-        }
+        TransitionTo(OrderStatus.InTransit, ChangedByRole.Driver, driverUserId, null, now);
     }
 
     private static void EnsureEnoughPickupPhotos(int count)
     {
         if (count < BusinessRules.MinPickupPhotos)
             throw new DomainException(
-                $"The customer asked to check the cargo: send at least {BusinessRules.MinPickupPhotos} pickup photos.",
+                $"Send at least {BusinessRules.MinPickupPhotos} pickup photos.",
                 "PICKUP_PHOTOS_REQUIRED");
-    }
-
-    /// <summary>GB-26: the trip starts only after the customer of the order approves the pickup photos waiting for review.</summary>
-    public void ApprovePickupEvidence(long customerId, DateTimeOffset now)
-    {
-        var proof = EnsurePickupEvidenceToReview(customerId);
-        proof.Verify();
-        TransitionTo(OrderStatus.InTransit, ChangedByRole.Customer, customerId, null, now);
-    }
-
-    /// <summary>DECISIONS 6.3: the driver then sends new photos (at most 5 submissions in all).</summary>
-    public void RejectPickupEvidence(string reason, long customerId)
-    {
-        var proof = EnsurePickupEvidenceToReview(customerId);
-        proof.Reject(reason);
-        _statusHistories.Add(OrderStatusHistory.Create(OrderStatus, OrderStatus, ChangedByRole.Customer, customerId, reason));
-    }
-
-    private ProofOfDelivery EnsurePickupEvidenceToReview(long customerId)
-    {
-        EnsureCustomer(customerId);
-        if (OrderStatus != OrderStatus.PickedUp || Proof is not { ProofStatus: ProofStatus.Pending })
-            throw new DomainException("There are no pickup photos waiting for review.");
-        return Proof;
     }
 
     /// <summary>DECISIONS C10: refuses a customer other than the one who placed the order (ORDER_NOT_YOURS).</summary>
@@ -288,7 +233,7 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
     /// <summary>
     /// UC-DRV-17: the assigned driver confirms collecting cash for a Cash order at the pickup step (Arrived/PickedUp)
     /// when Sender pays, or at the drop-off step (InTransit after arriving at drop-off) when Receiver pays.
-    /// GB-52: only the driver app checks the location; the server checks the step only.
+    /// GB-51: only the driver app checks the location; the server checks the step only.
     /// Marks the order Paid and returns the cash PaymentTransaction to persist.
     /// </summary>
     public PaymentTransaction CollectCash(long driverProfileId, DateTimeOffset now)
@@ -399,23 +344,11 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         return InTransitIncident.Report(Id, driverUserId, type, description, photoUrls, latitude, longitude);
     }
 
-    /// <summary>
-    /// UC-DIS-05: a Dispatcher's ContinueTrip needs a running trip that can move on. Once the customer rejected the 5th
-    /// pickup photos (DECISIONS 6.3) the driver cannot send more and the customer has nothing to approve, so only a
-    /// reassignment (fresh count, 7.2) or a cancellation gets the order moving again.
-    /// </summary>
+    /// <summary>UC-DIS-05: a Dispatcher's ContinueTrip needs a running trip (Accepted to InTransit).</summary>
     public void EnsureTripCanContinue()
     {
         if (OrderStatus is not (OrderStatus.Accepted or OrderStatus.Arrived or OrderStatus.PickedUp or OrderStatus.InTransit))
             throw new DomainException("The trip can only continue while the order is active.", "ORDER_NOT_ACTIVE");
-        if (OrderStatus == OrderStatus.PickedUp
-            && Proof is { ProofStatus: ProofStatus.Rejected } proof
-            && proof.PickupSubmissionCount >= BusinessRules.MaxPickupSubmissions)
-        {
-            throw new DomainException(
-                $"Pickup photos were sent {BusinessRules.MaxPickupSubmissions} times. Reassign the driver or cancel the order.",
-                "PICKUP_PHOTO_LIMIT");
-        }
     }
 
     /// <summary>
@@ -570,7 +503,6 @@ public sealed class ShippingOrder : BaseAuditableEntity, IAggregateRoot
         DriverProfileId = newDriverProfileId;
         OrderStatus = OrderStatus.Accepted;
         ArrivedAtDropoffAt = null;
-        Proof?.ResetPickupSubmissions();
         RowVersion++;
         _statusHistories.Add(OrderStatusHistory.Create(from, OrderStatus.Accepted, ChangedByRole.Dispatcher, dispatcherId, note));
     }
