@@ -96,7 +96,8 @@ public sealed record DriverTripIncidentResponse(
     string? ResolutionDecision,
     string? ResolutionNote,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ResolvedAt);
+    DateTimeOffset? ResolvedAt,
+    string? ReportedByRole = null);
 
 public sealed record DriverTripRatingResponse(
     int RatingStars,
