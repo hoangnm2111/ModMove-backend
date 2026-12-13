@@ -18,6 +18,7 @@ internal sealed class GetDriverIncidentsQueryHandler(
     private const string FromSql = """
         FROM in_transit_incidents i
         JOIN shipping_orders o ON o.id = i.order_id
+        JOIN users rep ON rep.id = i.reported_by
         WHERE (i.reported_by = @UserId OR (@DriverProfileId IS NOT NULL AND o.driver_profile_id = @DriverProfileId))
           AND (@OrderId IS NULL OR i.order_id = @OrderId)
           AND (@Status IS NULL OR i.resolution_status = @Status)
@@ -36,6 +37,7 @@ internal sealed class GetDriverIncidentsQueryHandler(
                i.latitude AS Latitude,
                i.longitude AS Longitude,
                i.reported_by AS ReportedBy,
+               rep.role AS ReporterRole,
                i.resolution_status AS ResolutionStatus,
                i.resolution_decision AS ResolutionDecision,
                i.resolution_note AS ResolutionNote,
@@ -133,6 +135,7 @@ internal sealed class DriverIncidentRow
     public decimal? Latitude { get; init; }
     public decimal? Longitude { get; init; }
     public long ReportedBy { get; init; }
+    public string? ReporterRole { get; init; }
     public string ResolutionStatus { get; init; } = "";
     public string? ResolutionDecision { get; init; }
     public string? ResolutionNote { get; init; }
@@ -158,7 +161,8 @@ internal sealed class DriverIncidentRow
             ResolutionDecision,
             ResolutionNote,
             SqlHelpers.ToUtc(CreatedAt),
-            SqlHelpers.ToUtc(ResolvedAt));
+            SqlHelpers.ToUtc(ResolvedAt),
+            ReporterRole);
     }
 }
 
