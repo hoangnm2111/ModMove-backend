@@ -94,6 +94,7 @@ internal sealed class GetDriverIncidentDetailQueryHandler(
                i.latitude AS Latitude,
                i.longitude AS Longitude,
                i.reported_by AS ReportedBy,
+               rep.role AS ReporterRole,
                i.resolution_status AS ResolutionStatus,
                i.resolution_decision AS ResolutionDecision,
                i.resolution_note AS ResolutionNote,
@@ -101,6 +102,7 @@ internal sealed class GetDriverIncidentDetailQueryHandler(
                i.resolved_at AS ResolvedAt
         FROM in_transit_incidents i
         JOIN shipping_orders o ON o.id = i.order_id
+        JOIN users rep ON rep.id = i.reported_by
         WHERE i.id = @IncidentId
           AND (i.reported_by = @UserId OR (@DriverProfileId IS NOT NULL AND o.driver_profile_id = @DriverProfileId))
         """;
