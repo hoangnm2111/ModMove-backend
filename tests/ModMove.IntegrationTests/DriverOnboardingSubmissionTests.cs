@@ -287,11 +287,15 @@ public class DriverOnboardingSubmissionTests
         dt.Columns.Add("ReviewedAt", typeof(DateTimeOffset));
         dt.Columns.Add("VehicleTypeId", typeof(long));
         dt.Columns.Add("VehicleTypeName", typeof(string));
+        dt.Columns.Add("CargoBedLengthCm", typeof(int));
+        dt.Columns.Add("CargoBedWidthCm", typeof(int));
+        dt.Columns.Add("CargoBedHeightCm", typeof(int));
         dt.Columns.Add("LicensePlate", typeof(string));
         dt.Columns.Add("MaxLoadWeightKg", typeof(decimal));
         dt.Columns.Add("DocumentUrlsJson", typeof(string));
         dt.Columns.Add("RejectionReasonsJson", typeof(string));
-        dt.Rows.Add(7L, 2, status, TestApp.Start, (object?)reviewedAt ?? DBNull.Value, 1L, "Xe tai 1 tan", "51C-111.22", 900m,
+        dt.Rows.Add(7L, 2, status, TestApp.Start, (object?)reviewedAt ?? DBNull.Value, 1L, "Xe tai 1 tan",
+            310, 160, 160, "51C-111.22", 900m,
             JsonSerializer.Serialize(Docs), (object?)reasons ?? DBNull.Value);
         return dt;
     }
@@ -343,6 +347,7 @@ public class DriverOnboardingSubmissionTests
         Assert.True(status.CanSubmit);
         Assert.Equal(["Blurry licence photo", "Plate mismatch"], status.RejectionReasons);
         Assert.Equal(TestApp.Start.AddHours(3), status.ReviewedAt);
+        Assert.Equal((310, 160, 160), (status.CargoBedLengthCm, status.CargoBedWidthCm, status.CargoBedHeightCm));
     }
 
     [Fact]
