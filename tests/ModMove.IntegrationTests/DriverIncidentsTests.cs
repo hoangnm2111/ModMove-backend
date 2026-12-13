@@ -139,6 +139,7 @@ public class DriverIncidentsTests
         rows.Columns.Add("Latitude", typeof(decimal));
         rows.Columns.Add("Longitude", typeof(decimal));
         rows.Columns.Add("ReportedBy", typeof(long));
+        rows.Columns.Add("ReporterRole", typeof(string));
         rows.Columns.Add("ResolutionStatus", typeof(string));
         rows.Columns.Add("ResolutionDecision", typeof(string));
         rows.Columns.Add("ResolutionNote", typeof(string));
@@ -147,11 +148,11 @@ public class DriverIncidentsTests
 
         rows.Rows.Add(11L, s.Order.Id, s.Order.OrderCode, "Accepted", "VehicleBreakdown",
             "Xe hỏng động cơ", "[\"https://res.cloudinary.com/demo/1.jpg\"]", 10.79m, 106.72m,
-            s.Driver.Id, "Resolved", "ReassignDriver", "Đã chuyển đơn cho tài xế khác",
+            s.Driver.Id, "Driver", "Resolved", "ReassignDriver", "Đã chuyển đơn cho tài xế khác",
             TestApp.Start.UtcDateTime, TestApp.Start.AddMinutes(5).UtcDateTime);
         rows.Rows.Add(12L, s.Order.Id, s.Order.OrderCode, "InTransit", "Other",
             "Phàn nàn riêng tư của khách", "[\"https://res.cloudinary.com/demo/private.jpg\"]", 10.80m, 106.73m,
-            s.Customer.Id, "Open", null, null, TestApp.Start.UtcDateTime, DBNull.Value);
+            s.Customer.Id, "Customer", "Open", null, null, TestApp.Start.UtcDateTime, DBNull.Value);
 
         s.App.Sql.Results.Enqueue(ctx);
         s.App.Sql.ScalarResult = 2;
@@ -160,10 +161,12 @@ public class DriverIncidentsTests
         var page = await s.App.Sender.Send(new GetDriverIncidentsQuery());
         Assert.Equal(2, page.TotalCount);
         Assert.True(page.Items[0].ReportedByYou);
+        Assert.Equal("Driver", page.Items[0].ReportedByRole);
         Assert.Equal("Xe hỏng động cơ", page.Items[0].Description);
         Assert.Equal("ReassignDriver", page.Items[0].ResolutionDecision);
 
         Assert.False(page.Items[1].ReportedByYou);
+        Assert.Equal("Customer", page.Items[1].ReportedByRole);
         Assert.DoesNotContain("riêng tư", page.Items[1].Description);
         // Q6b: it may be a Dispatcher's or a previous driver's report, so the notice does not name the customer.
         Assert.Equal("Có sự cố trên đơn này, Điều phối viên đang xử lý.", page.Items[1].Description);
@@ -174,6 +177,59 @@ public class DriverIncidentsTests
         s.App.Sql.Results.Enqueue(ctx);
         s.App.Sql.Results.Enqueue(rows.Clone());
         await Assert.ThrowsAsync<NotFoundException>(() => s.App.Sender.Send(new GetDriverIncidentDetailQuery(999)));
+    }
+
+    [Fact]
+    public async Task Driver_incident_list_and_detail_distinguish_other_driver_and_dispatcher_DEFST01()
+    {
+        var s = Build();
+        s.App.Sql.ScalarResult = 2;
+        var rows = new DataTable();
+        rows.Columns.Add("Id", typeof(long));
+        rows.Columns.Add("OrderId", typeof(long));
+        rows.Columns.Add("OrderCode", typeof(string));
+        rows.Columns.Add("OrderStatus", typeof(string));
+        rows.Columns.Add("IncidentType", typeof(string));
+        rows.Columns.Add("Description", typeof(string));
+        rows.Columns.Add("PhotoUrls", typeof(string));
+        rows.Columns.Add("Latitude", typeof(decimal));
+        rows.Columns.Add("Longitude", typeof(decimal));
+        rows.Columns.Add("ReportedBy", typeof(long));
+        rows.Columns.Add("ReporterRole", typeof(string));
+        rows.Columns.Add("ResolutionStatus", typeof(string));
+        rows.Columns.Add("ResolutionDecision", typeof(string));
+        rows.Columns.Add("ResolutionNote", typeof(string));
+        rows.Columns.Add("CreatedAt", typeof(DateTime));
+        rows.Columns.Add("ResolvedAt", typeof(DateTime));
+
+        const long previousDriverUserId = 999L;
+        const long dispatcherUserId = 888L;
+        rows.Rows.Add(21L, s.Order.Id, s.Order.OrderCode, "InTransit", "VehicleBreakdown",
+            "Hỏng xe của tài xế trước", "[]", 10.79m, 106.72m,
+            previousDriverUserId, "Driver", "Resolved", "ReassignDriver", "Chuyển tài xế",
+            TestApp.Start.UtcDateTime, TestApp.Start.AddMinutes(5).UtcDateTime);
+        rows.Rows.Add(22L, s.Order.Id, s.Order.OrderCode, "InTransit", "Other",
+            "Ghi chú điều phối viên", "[]", DBNull.Value, DBNull.Value,
+            dispatcherUserId, "Dispatcher", "Open", null, null,
+            TestApp.Start.UtcDateTime, DBNull.Value);
+
+        s.App.Sql.CustomQuery = (sql, _) => sql.Contains("FROM users")
+            ? FakeSql.Row(("AccountStatus", "Active"), ("DriverProfileId", s.Profile.Id), ("ApprovalStatus", "Approved"))
+            : rows;
+
+        var page = await s.App.Sender.Send(new GetDriverIncidentsQuery());
+        Assert.Equal(2, page.Items.Count);
+        Assert.False(page.Items[0].ReportedByYou);
+        Assert.Equal("Driver", page.Items[0].ReportedByRole);
+        Assert.False(page.Items[1].ReportedByYou);
+        Assert.Equal("Dispatcher", page.Items[1].ReportedByRole);
+
+        s.App.Sql.CustomQuery = (sql, _) => sql.Contains("FROM users")
+            ? FakeSql.Row(("AccountStatus", "Active"), ("DriverProfileId", s.Profile.Id), ("ApprovalStatus", "Approved"))
+            : FakeSql.Row(("Id", 21L), ("ReportedBy", previousDriverUserId), ("ReporterRole", "Driver"));
+        var detail = await s.App.Sender.Send(new GetDriverIncidentDetailQuery(21L));
+        Assert.False(detail.ReportedByYou);
+        Assert.Equal("Driver", detail.ReportedByRole);
     }
 }
 
