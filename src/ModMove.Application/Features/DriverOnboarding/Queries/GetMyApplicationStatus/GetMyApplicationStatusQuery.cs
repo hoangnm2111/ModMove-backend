@@ -24,5 +24,8 @@ public sealed record DriverOnboardingStatusResponse(
     decimal? MaxLoadWeightKg,
     IReadOnlyList<string> DocumentUrls,
     IReadOnlyList<string>? RejectionReasons,
-    IReadOnlyList<RejectedApplicationItemDto>? RejectedItems = null);
+    IReadOnlyList<RejectedApplicationItemDto>? RejectedItems = null,
+    int? CargoBedLengthCm = null,
+    int? CargoBedWidthCm = null,
+    int? CargoBedHeightCm = null);
 
