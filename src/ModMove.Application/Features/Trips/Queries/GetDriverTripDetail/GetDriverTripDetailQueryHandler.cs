@@ -170,19 +170,21 @@ internal static class DriverTripDetailReader
         """;
 
     private const string IncidentsSql = """
-        SELECT id AS Id,
-               incident_type AS IncidentType,
-               description AS Description,
-               photo_urls AS PhotoUrls,
-               reported_by AS ReportedBy,
-               resolution_status AS ResolutionStatus,
-               resolution_decision AS ResolutionDecision,
-               resolution_note AS ResolutionNote,
-               created_at AS CreatedAt,
-               resolved_at AS ResolvedAt
-        FROM in_transit_incidents
-        WHERE order_id = @OrderId
-        ORDER BY created_at DESC, id DESC
+        SELECT i.id AS Id,
+               i.incident_type AS IncidentType,
+               i.description AS Description,
+               i.photo_urls AS PhotoUrls,
+               i.reported_by AS ReportedBy,
+               rep.role AS ReporterRole,
+               i.resolution_status AS ResolutionStatus,
+               i.resolution_decision AS ResolutionDecision,
+               i.resolution_note AS ResolutionNote,
+               i.created_at AS CreatedAt,
+               i.resolved_at AS ResolvedAt
+        FROM in_transit_incidents i
+        JOIN users rep ON rep.id = i.reported_by
+        WHERE i.order_id = @OrderId
+        ORDER BY i.created_at DESC, i.id DESC
         """;
 
     private const string DetailBatchSql = $"""
@@ -378,7 +380,8 @@ internal static class DriverTripDetailReader
         i.ResolutionDecision,
         i.ResolutionNote,
         SqlHelpers.ToUtc(i.CreatedAt),
-        SqlHelpers.ToUtc(i.ResolvedAt));
+        SqlHelpers.ToUtc(i.ResolvedAt),
+        i.ReporterRole);
 
     private sealed class OrderRow
     {
@@ -462,6 +465,7 @@ internal static class DriverTripDetailReader
         public string Description { get; init; } = "";
         public string? PhotoUrls { get; init; }
         public long ReportedBy { get; init; }
+        public string? ReporterRole { get; init; }
         public string ResolutionStatus { get; init; } = "";
         public string? ResolutionDecision { get; init; }
         public string? ResolutionNote { get; init; }
