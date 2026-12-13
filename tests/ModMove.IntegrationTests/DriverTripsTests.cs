@@ -760,6 +760,40 @@ public class DriverTripsTests
         Assert.Equal(s.Driver.Id, s.App.Sql.LastParameters["DriverUserId"]);
     }
 
+    [Fact]
+    public async Task Trip_detail_incidents_include_reporter_role_DEFST01()
+    {
+        var s = new Setup();
+        var incidentRows = new DataTable();
+        incidentRows.Columns.Add("Id", typeof(long));
+        incidentRows.Columns.Add("IncidentType", typeof(string));
+        incidentRows.Columns.Add("Description", typeof(string));
+        incidentRows.Columns.Add("PhotoUrls", typeof(string));
+        incidentRows.Columns.Add("ReportedBy", typeof(long));
+        incidentRows.Columns.Add("ReporterRole", typeof(string));
+        incidentRows.Columns.Add("ResolutionStatus", typeof(string));
+        incidentRows.Columns.Add("ResolutionDecision", typeof(string));
+        incidentRows.Columns.Add("ResolutionNote", typeof(string));
+        incidentRows.Columns.Add("CreatedAt", typeof(DateTime));
+        incidentRows.Columns.Add("ResolvedAt", typeof(DateTime));
+        incidentRows.Rows.Add(10L, "VehicleBreakdown", "Hỏng xe trước đó", "[]", 999L, "Driver",
+            "Resolved", "ReassignDriver", "Đổi tài xế", TestApp.Start.UtcDateTime, TestApp.Start.AddMinutes(5).UtcDateTime);
+
+        s.App.Sql.CustomQuery = (sql, _) =>
+            sql.Contains("FROM users") ? DriverContextTable(s.Profile.Id)
+            : sql.Contains("FROM cargo_details") ? FakeSql.Row(("Quantity", 1))
+            : sql.Contains("FROM in_transit_incidents") ? incidentRows
+            : sql.Contains("FROM proof_of_deliveries")
+              || sql.Contains("FROM order_status_histories") && !sql.Contains("FROM shipping_orders") ? new DataTable()
+            : FakeSql.Row(("Id", 1L), ("OrderStatus", "InTransit"), ("CustomerPhone", "0909000001"));
+
+        var detail = await s.App.Sender.Send(new GetDriverTripDetailQuery(1));
+
+        var incident = Assert.Single(detail.Incidents);
+        Assert.False(incident.ReportedByYou);
+        Assert.Equal("Driver", incident.ReportedByRole);
+    }
+
     private static DataTable DriverContextTable(long driverProfileId)
     {
         var dt = new DataTable();

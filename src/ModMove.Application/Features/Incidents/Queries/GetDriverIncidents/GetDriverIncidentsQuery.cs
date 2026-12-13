@@ -31,5 +31,6 @@ public sealed record DriverIncidentResponse(
     string? ResolutionDecision,
     string? ResolutionNote,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ResolvedAt);
+    DateTimeOffset? ResolvedAt,
+    string? ReportedByRole = null);
 
